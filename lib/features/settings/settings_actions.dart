@@ -67,6 +67,20 @@ class SettingsActions {
     habits.recount();
   }
 
+  static Future<void> setDayCutoff(BuildContext context, int hour) async {
+    final habits = context.read<HabitsController>();
+    final todos = context.read<TodosController>();
+    await context.read<SettingsController>().setDayCutoff(hour);
+    await habits.refresh();
+    await todos.refresh();
+  }
+
+  static Future<void> setSecondChances(BuildContext context, bool value) async {
+    final habits = context.read<HabitsController>();
+    await context.read<SettingsController>().setSecondChances(value);
+    habits.recount();
+  }
+
   static Future<void> importBackup(BuildContext context) async {
     final controller = context.read<HabitsController>();
     final replace = await _askImportMode(context);
@@ -76,6 +90,8 @@ class SettingsActions {
     if (error == null) {
       if (replace) await context.read<SettingsController>().reloadFromStore();
       if (!context.mounted) return;
+      if (replace) controller.recount();
+      context.read<RoomController>().reload();
       context.read<NotesController>().reload();
       context.read<FocusController>().reload();
       context.read<TodosController>().reload();
@@ -255,13 +271,14 @@ class SettingsActions {
                       ),
                     ),
                     trailing: s.autoBackup == i
-                        ? Icon(LucideIcons.check, color: context.colors.primary)
+                        ? Icon(LucideIcons.check, size: 18, color: context.colors.primary)
                         : null,
                     onTap: () => settings.setAutoBackup(i),
                   ),
                 const Divider(height: 20),
                 if (!Platform.isIOS)
                 ListTile(
+                  dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(LucideIcons.folder, color: context.tokens.muted),
                   title: Text(
@@ -390,7 +407,6 @@ class SettingsActions {
     context.read<TodoTagsController>().reload();
     context.read<SleepController>().reload();
     context.read<CategoriesController>().reload();
-
     await context.read<SettingsController>().reloadFromStore();
     if (!context.mounted) return;
     AppSnackbar.success(context, context.l10n.wipe_data_done);

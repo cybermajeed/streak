@@ -2,13 +2,17 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
+import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/extensions/inset_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
+import 'package:streak/core/utils/responsive.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/core/routing/back_handlers.dart';
+import 'package:streak/core/database/local_store.dart';
 import 'package:streak/core/widgets/app_confirm_dialog.dart';
 import 'package:streak/core/widgets/app_empty_state.dart';
 import 'package:streak/core/widgets/app_text_field.dart';
@@ -40,20 +44,45 @@ import 'package:streak/features/todos/widgets/todo_tile.dart';
 import 'package:streak/features/todos/widgets/todos_page_parts.dart';
 
 class TodosPage extends StatefulWidget {
-  const TodosPage({super.key, this.openId});
+  const TodosPage({super.key, this.openId, this.compose = false});
 
   final String? openId;
+  final bool compose;
 
   @override
   State<TodosPage> createState() => _TodosPageState();
 }
 
 class _TodosPageState extends State<TodosPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, ShortcutHost {
+  @override
+  Map<AppShortcut, VoidCallback> get shortcuts => {
+        AppShortcut.create: _compose,
+        AppShortcut.createFolder: _newProject,
+        AppShortcut.find: () {
+          if (!_searching) _toggleSearch();
+        },
+      };
+
+  Future<void> _newProject() async {
+    await createProject(context);
+    if (!mounted) return;
+    setState(() {
+      _folders = context.read<SettingsController>().todoPapers;
+      if (!_folders) return;
+      _projectFilter = null;
+      _tagFilter = null;
+      _searching = false;
+      _query = '';
+      _home = null;
+    });
+  }
+
   bool _showCompleted = false;
   bool _searching = false;
   late bool _folders = context.read<TodoTagsController>().projects.isNotEmpty &&
-      context.read<SettingsController>().todoPapers;
+      context.read<SettingsController>().todoPapers &&
+      LocalStore.setting('todoFolders', true);
   String _query = '';
   String? _tagFilter;
   String? _projectFilter;
@@ -66,6 +95,7 @@ class _TodosPageState extends State<TodosPage>
   final _completing = <String>{};
   final _body = GlobalKey();
   final _fab = GlobalKey();
+  final _folded = <TodoGroup>{};
   final _cards = <String, GlobalKey>{};
   final _trashing = <String>{};
   final _selected = <String>{};
@@ -108,6 +138,11 @@ class _TodosPageState extends State<TodosPage>
     if (todo != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _open(todo);
+      });
+    }
+    if (widget.compose) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _compose();
       });
     }
   }
@@ -168,12 +203,14 @@ class _TodosPageState extends State<TodosPage>
 
   Future<void> _toggle(Todo todo) async {
     final todos = context.read<TodosController>();
-    if (todo.done) return todos.toggle(todo.id);
+    if (todo.done) {
+      if (!await confirmUndo(context, todo.title) || !mounted) return;
+      return todos.toggle(todo.id);
+    }
     if (!await allowManualTodo(context, todo) || !mounted) return;
     if (!_completing.add(todo.id)) return;
     setState(() {});
     await Future<void>.delayed(const Duration(milliseconds: 380));
-    if (!mounted) return;
     await todos.toggle(todo.id);
     if (mounted) setState(() => _completing.remove(todo.id));
   }
@@ -278,14 +315,20 @@ class _TodosPageState extends State<TodosPage>
             onSelected: () => _pin([todo]),
           ),
           HoldMenuAction(
-            icon: todo.done ? LucideIcons.undo2 : LucideIcons.checkCheck,
+            icon: todo.done ? LucideIcons.undo2 : LucideIcons.circleCheck,
             label: todo.done
                 ? context.l10n.todo_mark_open
                 : context.l10n.todo_mark_done,
             onSelected: () => _toggle(todo),
           ),
+          if (!todo.done && context.read<SettingsController>().focusEnabled)
+            HoldMenuAction(
+              icon: LucideIcons.timer,
+              label: context.l10n.todo_focus_start,
+              onSelected: () => startTodoFocus(context, todo),
+            ),
           HoldMenuAction(
-            icon: LucideIcons.squareCheck,
+            icon: LucideIcons.listChecks,
             label: context.l10n.todo_select,
             onSelected: () => setState(() => _selected.add(todo.id)),
           ),
@@ -424,7 +467,7 @@ class _TodosPageState extends State<TodosPage>
         for (final section in sections)
           for (final todo in section.todos)
             if (todo.pinned == pinned)
-              (todo, section.group == TodoGroup.overdue),
+              (todo, isTodoLate(todo, AppClock.today())),
     ];
     final showDone = _showCompleted || _query.isNotEmpty;
 
@@ -516,6 +559,132 @@ class _TodosPageState extends State<TodosPage>
     );
   }
 
+  Widget _board(
+    TodosController todos,
+    List<TodoSection> sections,
+    List<Todo> completed,
+    bool minimal,
+    bool express,
+    int columns,
+  ) {
+    final showDone = _showCompleted || _query.isNotEmpty;
+    final lanes = [for (var i = 0; i < columns; i++) <TodoSection>[]];
+    final weights = List.filled(columns, 0);
+    for (final section in sections) {
+      var lane = 0;
+      for (var i = 1; i < columns; i++) {
+        if (weights[i] < weights[lane]) lane = i;
+      }
+      lanes[lane].add(section);
+      weights[lane] +=
+          2 + (_folded.contains(section.group) ? 0 : section.todos.length * 2);
+    }
+    Widget section(TodoSection section) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TodoSectionHeader(
+              label: todoGroupLabel(context, section.group),
+              count: section.todos.length,
+              danger: section.group == TodoGroup.overdue,
+              folded: _folded.contains(section.group),
+              onTap: () => setState(() {
+                if (!_folded.remove(section.group)) {
+                  _folded.add(section.group);
+                }
+              }),
+            ),
+            if (!_folded.contains(section.group))
+              for (final (index, todo) in section.todos.indexed)
+                TodoDeal(
+                  key: ValueKey(todo.id),
+                  home: null,
+                  index: index,
+                  child: _tile(
+                    todo,
+                    index,
+                    section.todos.length,
+                    express,
+                    overdue: isTodoLate(todo, AppClock.today()),
+                  ),
+                ),
+            const SizedBox(height: 10),
+          ],
+        );
+    Widget row(List<Widget> cells) => Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < cells.length; i++) ...[
+              if (i > 0) const SizedBox(width: 18),
+              Expanded(child: cells[i]),
+            ],
+          ],
+        );
+    final doneLanes = [for (var i = 0; i < columns; i++) <Widget>[]];
+    if (showDone) {
+      for (final (index, todo) in completed.indexed) {
+        final lane = index % columns;
+        doneLanes[lane].add(
+          AnimatedOpacity(
+            key: ValueKey('done-${todo.id}'),
+            opacity: _collapsing ? 0 : 1,
+            duration: const Duration(milliseconds: 200),
+            child: _tile(
+              todo,
+              doneLanes[lane].length,
+              (completed.length - lane + columns - 1) ~/ columns,
+              express,
+            ),
+          ),
+        );
+      }
+    }
+    return ListView(
+      key: const ValueKey('board'),
+      padding: context.pagePadding(
+        minimal ? 22 : 16,
+        minimal || express ? 0 : 8,
+        minimal ? 22 : 16,
+        minimal ? 96 : 148,
+      ),
+      children: [
+        if (minimal)
+          MinimalTitle(
+            title: context.l10n.todos,
+            subtitle: context.l10n.todo_left(todos.pendingCount),
+          ),
+        if (express)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: ExpressHeadline(
+              title: context.l10n.todos,
+              subtitle: context.l10n.todo_left(todos.pendingCount),
+            ),
+          ),
+        row([
+          for (final lane in lanes)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final part in lane) section(part)],
+            ),
+        ]),
+        if (completed.isNotEmpty)
+          TodoCompletedHeader(
+            count: completed.length,
+            expanded: showDone,
+            onTap: _toggleCompleted,
+          ),
+        if (showDone)
+          row([
+            for (final lane in doneLanes)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: lane,
+              ),
+          ]),
+      ],
+    );
+  }
+
   Widget _list(
     TodosController todos,
     List<TodoSection> sections,
@@ -551,8 +720,15 @@ class _TodosPageState extends State<TodosPage>
                 label: todoGroupLabel(context, section.group),
                 count: section.todos.length,
                 danger: section.group == TodoGroup.overdue,
+                folded: _folded.contains(section.group),
+                onTap: () => setState(() {
+                  if (!_folded.remove(section.group)) {
+                    _folded.add(section.group);
+                  }
+                }),
               ),
         ),
+        if (!_folded.contains(section.group))
         for (final (index, todo) in section.todos.indexed)
           (
             key: ValueKey(todo.id),
@@ -565,7 +741,7 @@ class _TodosPageState extends State<TodosPage>
                     index,
                     section.todos.length,
                     express,
-                    overdue: section.group == TodoGroup.overdue,
+                    overdue: isTodoLate(todo, AppClock.today()),
                   ),
                 ),
           ),
@@ -679,6 +855,11 @@ class _TodosPageState extends State<TodosPage>
       );
 
   Future<void> _add() async {
+    if (!_folders) return _compose();
+    return _addMenu();
+  }
+
+  Future<void> _addMenu() async {
     if (!_folders && _projectFilter != null) return _compose();
     final anchor = _rectOf(_fab.currentContext);
     if (anchor == null) return;
@@ -692,22 +873,23 @@ class _TodosPageState extends State<TodosPage>
     );
     if (!mounted || picked == null) return;
     if (picked == 1) return _compose();
-    await createProject(context);
-    if (mounted) setState(() => _folders = context.read<SettingsController>().todoPapers);
+    await _newProject();
   }
 
   Future<void> _delete(Todo todo) => _confirmTrash([todo]);
 
-  Future<void> _clearCompleted(int count) async {
+  Future<void> _clearCompleted(List<Todo> done) async {
     final confirmed = await showAppConfirmDialog(
       context,
       title: context.l10n.todo_clear_completed,
-      message: context.l10n.todo_clear_completed_body(count),
+      message: context.l10n.todo_clear_completed_body(done.length),
       confirmLabel: context.l10n.delete,
       icon: LucideIcons.eraser,
     );
     if (confirmed == true && mounted) {
-      await context.read<TodosController>().clearCompleted();
+      await context
+          .read<TodosController>()
+          .clearCompleted({for (final todo in done) todo.id});
     }
   }
 
@@ -726,6 +908,9 @@ class _TodosPageState extends State<TodosPage>
       _tagFilter = null;
       _folders = papers;
     }
+    if (_tagFilter case final id? when id.isNotEmpty && tags.byId(id) == null) {
+      _tagFilter = null;
+    }
     final labels = _projectFilter == null
         ? tags.labels
         : [
@@ -739,6 +924,14 @@ class _TodosPageState extends State<TodosPage>
     final all = todos.sections;
     final sections = _visibleSections(all);
     final completed = todos.completed.where(_matches).toList();
+    final onScreen = {
+      for (final section in sections)
+        if (papers || !_folded.contains(section.group))
+          for (final todo in section.todos) todo.id,
+      if (_showCompleted || _query.isNotEmpty)
+        for (final todo in completed) todo.id,
+    };
+    final allPicked = _selected.containsAll(onScreen);
     final searchable = all.isNotEmpty || todos.completed.isNotEmpty;
 
     final pushed = ModalRoute.of(context)?.canPop ?? false;
@@ -755,7 +948,7 @@ class _TodosPageState extends State<TodosPage>
         title: minimal || express ? null : Text(context.l10n.todos),
         leading: minimal && Navigator.of(context).canPop()
             ? IconButton(
-                icon: const Icon(LucideIcons.arrowLeft),
+                icon: const Icon(LucideIcons.chevronLeft),
                 onPressed: () => AppNavigator.pop(),
               )
             : null,
@@ -763,13 +956,14 @@ class _TodosPageState extends State<TodosPage>
           if (papers)
           _HeaderAction(
             glass: classic,
-            tooltip: context.l10n.todo_tags,
+            tooltip: context.l10n.todo_switch_view,
             icon: Icon(_folders ? LucideIcons.list : LucideIcons.folder,
                 size: 20),
             onTap: () => !_folders && _projectFilter != null
                 ? _closeFolder()
                 : setState(() {
               _folders = !_folders;
+              unawaited(LocalStore.writeSetting('todoFolders', _folders));
               if (_folders) {
                 _tagFilter = null;
                 _projectFilter = null;
@@ -798,9 +992,9 @@ class _TodosPageState extends State<TodosPage>
             glass: classic,
               tooltip: context.l10n.todo_clear_completed,
               icon: const Icon(LucideIcons.eraser, size: 20),
-              onTap: () => _clearCompleted(completed.length),
+              onTap: () => _clearCompleted(completed),
             ),
-          const SizedBox(width: 4),
+          SizedBox(width: classic ? 8 : 4),
         ],
       ),
       body: Stack(
@@ -874,13 +1068,33 @@ class _TodosPageState extends State<TodosPage>
                         key: const PageStorageKey('folders'),
                         padding: context.pagePadding(
                           minimal ? 22 : 16,
-                          4,
+                          minimal || express ? 0 : 4,
                           minimal ? 22 : 16,
                           minimal ? 96 : 148,
                         ),
-                        child: TodoProjects(
-                          onOpen: _openFolder,
-                          returning: _returning,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (minimal)
+                              MinimalTitle(
+                                title: context.l10n.todos,
+                                subtitle:
+                                    context.l10n.todo_left(todos.pendingCount),
+                              ),
+                            if (express)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 18),
+                                child: ExpressHeadline(
+                                  title: context.l10n.todos,
+                                  subtitle: context.l10n
+                                      .todo_left(todos.pendingCount),
+                                ),
+                              ),
+                            TodoProjects(
+                              onOpen: _openFolder,
+                              returning: _returning,
+                            ),
+                          ],
                         ),
                       )
                     : papers &&
@@ -907,7 +1121,19 @@ class _TodosPageState extends State<TodosPage>
                           ))
                     : papers
                     ? _papers(sections, completed)
-                    : _list(todos, sections, completed, minimal, express)),
+                    : LayoutBuilder(
+                        builder: (context, box) => box.maxWidth >= 700 &&
+                                hasRoom(context)
+                            ? _board(
+                                todos,
+                                sections,
+                                completed,
+                                minimal,
+                                express,
+                                box.maxWidth >= 1320 ? 3 : 2,
+                              )
+                            : _list(todos, sections, completed, minimal, express),
+                      )),
                 ),
                       if (classic && !_folders)
                         HeaderBlur(scrolled: _scrolled, height: 30),
@@ -932,8 +1158,9 @@ class _TodosPageState extends State<TodosPage>
                     icon: LucideIcons.plus,
                     label: context.l10n.todo_new,
                     onPressed: _add,
+                    onLongPress: _addMenu,
                   )
-                : TodoAddButton(onTap: _add),
+                : TodoAddButton(onTap: _add, onLongPress: _addMenu),
             ),
             ),
           ),
@@ -961,7 +1188,13 @@ class _TodosPageState extends State<TodosPage>
                     : TodoSelectBar(
                         count: _selected.length,
                         pinned: _picked.every((todo) => todo.pinned),
+                        all: allPicked,
                         onClose: () => setState(_selected.clear),
+                        onAll: () => setState(
+                          () => allPicked
+                              ? _selected.clear()
+                              : _selected.addAll(onScreen),
+                        ),
                         onPin: () => _pin(_picked),
                         onEdit: () => editTodos(context, _selected.toList()),
                         onDone: () => _finish(_picked),

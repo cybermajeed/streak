@@ -22,6 +22,9 @@ const backupSettingKeys = {
   'currency',
   'customTheme',
   'customQuotes',
+  'deskIsland',
+  'minimizeToTray',
+  'streakAlerts',
   'dayCutoff',
   'difficultyOption',
   'focusAlert',
@@ -30,6 +33,7 @@ const backupSettingKeys = {
   'focusClockStyle',
   'focusDailyGoal',
   'focusEnabled',
+  'focusFullscreen',
   'focusHold',
   'focusImage',
   'focusImages',
@@ -41,20 +45,33 @@ const backupSettingKeys = {
   'focusRepeatOne',
   'focusScene',
   'focusShuffle',
+  'focusSimple',
   'focusVolume',
   'focusLabels',
   'focusTrack',
   'focusTracks',
+  'focusVibrate',
   'focusWholeRounds',
+  'habitLinks',
   'heatmapMode',
   'heatmapPath',
   'heatmapRolling',
   'hiddenScenes',
   'hiddenTracks',
+  'homeLayout',
   'islandEnabled',
   'islandName',
   'islandOwned',
   'islandSpent',
+  'roomPlaced',
+  'roomOwned',
+  'roomStyles',
+  'roomSpent',
+  'roomWall',
+  'roomFloor',
+  'roomWeather',
+  'roomSerial',
+  'roomGoalsSeen',
   'locale',
   'notesEnabled',
   'planTodos',
@@ -65,19 +82,27 @@ const backupSettingKeys = {
   'profileName',
   'profilePhoto',
   'quietWhenDone',
+  'confirmUndo',
   'quoteSource',
   'readableCopy',
+  'secondChances',
   'showTodayProgress',
+  'smartTitles',
+  'todayWeekStrip',
   'sortCompletedLast',
   'startView',
   'swipeCards',
   'themeMode',
   'todayOnly',
   'hideDone',
+  'todayTile',
   'pastFirst',
   'hideTracking',
+  'systemFont',
   'hideClean',
   'todoLowFirst',
+  'todoFolders',
+  'todoSortBy',
   'todosEnabled',
   'trackingOption',
   'vacationAll',
@@ -150,7 +175,7 @@ class BackupArchive {
           continue;
         }
         if (name.endsWith('/') || !name.startsWith('$_files/')) continue;
-        final inside = name.substring(_files.length + 1);
+        final inside = _home(name.substring(_files.length + 1));
         if (inside.split('/').any((part) => part.isEmpty || part == '..')) {
           continue;
         }
@@ -193,6 +218,11 @@ class BackupArchive {
     } finally {
       output.closeSync();
     }
+  }
+
+  static String _home(String inside) {
+    final file = inside.split('/').last;
+    return file.startsWith('profile_') || file.startsWith('bg_') ? file : inside;
   }
 
   static File _freeSpot(File file, int length) {

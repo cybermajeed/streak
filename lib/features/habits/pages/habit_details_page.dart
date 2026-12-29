@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:streak/core/widgets/top_fade.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +21,7 @@ import 'package:streak/features/focus/pages/focus_stats_page.dart';
 import 'package:streak/features/focus/widgets/focus_daily_bars.dart';
 import 'package:streak/features/focus/widgets/focus_setup_parts.dart';
 import 'package:streak/features/focus/pages/focus_page.dart';
+import 'package:streak/features/focus/widgets/focus_pill.dart';
 import 'package:streak/features/focus/state/focus_actions.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/focus/widgets/focus_defaults_sheet.dart';
@@ -30,9 +32,11 @@ import 'package:streak/features/habits/pages/journey_page.dart';
 import 'package:streak/features/habits/pages/quant_stats_page.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
 import 'package:streak/features/habits/state/notes_controller.dart';
+import 'package:streak/features/habits/widgets/scale_faces.dart';
 import 'package:streak/features/habits/widgets/activity_calendar.dart';
 import 'package:streak/features/habits/widgets/day_actions_sheet.dart';
 import 'package:streak/features/habits/widgets/miss_reasons.dart';
+import 'package:streak/features/habits/widgets/past_check_notice.dart';
 import 'package:streak/core/minimal/minimal_kit.dart';
 import 'package:streak/features/habits/widgets/minimal_detail_parts.dart';
 import 'package:streak/features/habits/widgets/note_widgets.dart';
@@ -42,6 +46,7 @@ import 'package:streak/features/habits/widgets/habit_checklist.dart';
 import 'package:streak/features/habits/widgets/habit_heatmap.dart';
 import 'package:streak/core/express/express_button.dart';
 import 'package:streak/core/express/express_month.dart';
+import 'package:streak/core/express/express_motion.dart';
 import 'package:streak/core/express/express_type.dart';
 import 'package:streak/features/statistics/widgets/year_heatmap.dart';
 import 'package:streak/core/express/express_shapes.dart';
@@ -54,6 +59,7 @@ import 'package:streak/features/habits/widgets/quantitative_progress.dart';
 import 'package:streak/features/habits/pages/habit_stats_page.dart';
 import 'package:streak/features/habits/widgets/saved_money.dart';
 import 'package:streak/features/habits/widgets/share_card.dart';
+import 'package:streak/features/habits/widgets/second_chances.dart';
 import 'package:streak/features/habits/widgets/streak_summary.dart';
 import 'package:streak/features/habits/widgets/focus_only_dialog.dart';
 import 'package:streak/features/habits/widgets/unscheduled_day_dialog.dart';
@@ -72,6 +78,7 @@ class HabitDetailsPage extends StatefulWidget {
 
 class _HabitDetailsPageState extends State<HabitDetailsPage> {
   late HeatmapMode _mode;
+  DateTime? _month;
 
   @override
   void initState() {
@@ -89,7 +96,10 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
   }
 
   void _changeMode(HeatmapMode mode) {
-    setState(() => _mode = mode);
+    setState(() {
+      _mode = mode;
+      _month = null;
+    });
     context.read<SettingsController>().setHeatmapMode(mode.index);
   }
 
@@ -106,14 +116,10 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
         }
 
         Future<void> editAmount(DateTime date) async {
-          final allowed = await confirmUnscheduledDay(
-            context,
-            habit: habit,
-            date: date,
-          );
+          if (habit.isScale) return logScale(context, habit, date: date);
+          final allowed =
+              await confirmUnscheduledDay(context, habit: habit, date: date);
           if (!allowed || !context.mounted) return;
-
-
 
           final current = habit.completions[date.dayKey]?.count ?? 0;
           final value = await showNumberKeypadDialog(
@@ -134,17 +140,15 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
         }
 
         Future<void> toggleDay(DateTime date) async {
-          if (!await allowManualCheck(context, habit: habit, date: date)) {
-            return;
-          }
+          if (!await allowManualCheck(context, habit: habit, date: date)) return;
           if (!context.mounted) return;
-          final allowed = await confirmUnscheduledDay(
-            context,
-            habit: habit,
-            date: date,
-          );
+          final allowed =
+              await confirmUnscheduledDay(context, habit: habit, date: date);
           if (!allowed) return;
+          final wasDone = habit.isCompletedOn(date);
           await controller.toggle(habit.id, date);
+          if (!context.mounted) return;
+          announcePastCheck(context, controller, habit, date, wasDone);
         }
 
         void toggle(DateTime date) {
@@ -180,11 +184,11 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
         final notesOn = settings.notesEnabled;
 
         void openDay(DateTime date) => showDayActionsSheet(
-          context,
-          habit: habit,
-          date: date,
-          notesEnabled: notesOn,
-        );
+              context,
+              habit: habit,
+              date: date,
+              notesEnabled: notesOn,
+            );
 
         return Scaffold(
           appBar: AppBar(
@@ -251,10 +255,11 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                     const SizedBox(width: 16),
                   ],
           ),
-          body: _DetailBackground(
+          body: _SolidNavBar(child: _ExpressCards(on: express, child: _DetailBackground(
             coverPath: habit.coverPath,
             clarity: habit.coverClarity,
-            child: ListView(
+            spot: habit.coverSpot,
+            child: ScrollTopFade(child: ListView(
               padding: context.pagePadding(16, 16, 16, 16),
               children: [
                 if (minimal) MinimalDetailHeader(habit: habit),
@@ -287,15 +292,17 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                 if (habit.kind == HabitKind.quantitative) ...[
                   QuantitativeProgress(habit: habit),
                   const SizedBox(height: 20),
-                  SectionLabel(
-                    context.l10n.quant_per_day,
+                  _Heading(
+                    habit.isScale
+                        ? context.l10n.scale_per_day
+                        : context.l10n.quant_per_day,
                     trailing: QuantStatsLink(habit: habit),
                   ),
                   QuantDailyBars(habit: habit),
                   const SizedBox(height: 20),
                 ],
                 if (habit.hasSubsteps) ...[
-                  SectionLabel(context.l10n.todays_checklist),
+                  _Heading(context.l10n.todays_checklist),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(8),
@@ -304,7 +311,9 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                   ),
                   const SizedBox(height: 20),
                 ],
-                if (settings.focusEnabled && !habit.needsFocusSession) ...[
+                if (settings.focusEnabled &&
+                    !habit.needsFocusSession &&
+                    !habit.isScale) ...[
                   if (minimal)
                     MinimalFocusRow(habit: habit)
                   else
@@ -314,12 +323,17 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                 if (minimal) ...[
                   MinimalSection(
                     title: context.l10n.streaks,
+                    gap: habit.usesChances ? 10 : 26,
                     trailing: habit.kind != HabitKind.quantitative &&
                             hasHabitStats(habit)
                         ? QuantStatsLink(habit: habit)
                         : null,
-                    child: MinimalStreakTiles(habit: habit, mode: _mode),
+                    child: MinimalStreakTiles(habit: habit, mode: _mode, month: _month),
                   ),
+                  if (habit.usesChances) ...[
+                    SecondChancesCard(habit: habit),
+                    const SizedBox(height: 20),
+                  ],
                   if (habit.hasCost)
                     MinimalSection(
                       title: context.l10n.money_saved,
@@ -333,7 +347,11 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                         ? QuantStatsLink(habit: habit)
                         : null,
                   ),
-                  StreakSummary(habit: habit, mode: _mode),
+                  StreakSummary(habit: habit, mode: _mode, month: _month),
+                  if (habit.usesChances) ...[
+                    SizedBox(height: express ? 10 : 12),
+                    SecondChancesCard(habit: habit),
+                  ],
                   if (habit.hasCost) ...[
                     const SizedBox(height: 12),
                     SavedMoneyCard(habit: habit),
@@ -377,6 +395,7 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                   mode: _mode,
                   onToggle: toggle,
                   onLongPress: openDay,
+                  onMonth: (month) => setState(() => _month = month),
                   showNotes: notesOn,
                   express: express,
                 ),
@@ -391,12 +410,74 @@ class _HabitDetailsPageState extends State<HabitDetailsPage> {
                 else
                   _VacationTile(habit: habit),
               ],
-            ),
-          ),
+            )),
+          ))),
         );
       },
     );
   }
+}
+
+class _SolidNavBar extends StatelessWidget {
+  const _SolidNavBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: MediaQuery.removeViewPadding(
+            context: context,
+            removeBottom: true,
+            child: child,
+          ),
+        ),
+        ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: SizedBox(width: double.infinity, height: context.bottomInset),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExpressCards extends StatelessWidget {
+  const _ExpressCards({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        cardTheme: theme.cardTheme.copyWith(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Express.cardRadius),
+            side: BorderSide(color: expressHairlineColor(context)),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text, {this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) =>
+      context.watch<SettingsController>().isMinimalStyle
+          ? MinimalHeading(title: text, trailing: trailing)
+          : SectionLabel(text, trailing: trailing);
 }
 
 class _JourneyStrip extends StatelessWidget {
@@ -416,7 +497,7 @@ class _JourneyStrip extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionLabel(
+          _Heading(
             context.l10n.journey,
             trailing: Semantics(
               button: true,
@@ -486,11 +567,13 @@ class _DetailBackground extends StatelessWidget {
   const _DetailBackground({
     required this.coverPath,
     required this.clarity,
+    required this.spot,
     required this.child,
   });
 
   final String coverPath;
   final int clarity;
+  final Alignment spot;
   final Widget child;
 
   @override
@@ -500,7 +583,7 @@ class _DetailBackground extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: CoverImage(path: coverPath, clarity: clarity),
+          child: CoverImage(path: coverPath, clarity: clarity, spot: spot),
         ),
         Positioned.fill(
           child: ColoredBox(color: Colors.black.withValues(alpha: 0.78)),
@@ -517,6 +600,7 @@ class _ActivityView extends StatelessWidget {
     required this.mode,
     required this.onToggle,
     required this.onLongPress,
+    required this.onMonth,
     required this.showNotes,
     required this.express,
   });
@@ -525,6 +609,7 @@ class _ActivityView extends StatelessWidget {
   final HeatmapMode mode;
   final void Function(DateTime date) onToggle;
   final void Function(DateTime date)? onLongPress;
+  final ValueChanged<DateTime> onMonth;
   final bool showNotes;
   final bool express;
 
@@ -544,6 +629,7 @@ class _ActivityView extends StatelessWidget {
     if (express && mode == HeatmapMode.month) {
       return ExpressMonthCalendar(
         habit: habit,
+        onMonth: onMonth,
         onToggle: onToggle,
         onLongPress: onLongPress,
         showNotes: showNotes,
@@ -564,14 +650,16 @@ class _ActivityView extends StatelessWidget {
     if (mode == HeatmapMode.month) {
       return ActivityCalendar(
         habit: habit,
+        onMonth: onMonth,
         onToggle: onToggle,
         onLongPress: onLongPress,
         showNotes: showNotes,
       );
     }
+    final dots = showNotes && mode == HeatmapMode.week;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, dots ? 8 : 16),
         child: HabitHeatmap(
           habit: habit,
           mode: mode,
@@ -791,10 +879,7 @@ class _FocusTile extends StatelessWidget {
     }
     await focus.removeSessions(ids);
     if (!context.mounted) return;
-    AppSnackbar.success(
-      context,
-      context.l10n.focus_sessions_deleted(ids.length),
-    );
+    AppSnackbar.success(context, context.l10n.focus_sessions_deleted(ids.length));
   }
 
   @override
@@ -814,120 +899,114 @@ class _FocusTile extends StatelessWidget {
       child: Column(
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(24),
-            onTap: () => AppNavigator.push(FocusStatsPage(habitId: habit.id)),
-            onLongPress: () {
-              unawaited(_openActions(context));
-            },
-            child: Padding(
-              padding: express
-                  ? const EdgeInsets.fromLTRB(16, 14, 14, 14)
-                  : const EdgeInsets.fromLTRB(16, 12, 10, 12),
-              child: Row(
-                children: [
-                  if (express)
-                    ExpressBlob(
-                      size: 44,
-                      color: habit.color.shownIn(context).withValues(alpha: 0.18),
-                      shape: ExpressShape.cookie,
-                      child: Icon(LucideIcons.timer, size: 20, color: habit.color.shownIn(context)),
-                    )
-                  else
-                    Icon(LucideIcons.timer, size: 21, color: habit.color.shownIn(context)),
-                  const SizedBox(width: 14),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 150),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.l10n.focus_total,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: express
-                              ? ExpressType.headline.at(
-                                  16,
-                                  weight: 800,
-                                  color: context.colors.onSurface,
-                                )
-                              : TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: context.colors.onSurface,
-                                ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _focusLine(context, seconds, week, today),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: express
-                              ? ExpressType.body.at(
-                                  12.5,
-                                  weight: 600,
-                                  color: context.tokens.muted,
-                                )
-                              : TextStyle(
-                                  fontSize: 12.5,
-                                  color: context.tokens.muted,
-                                ),
-                        ),
-                      ],
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => AppNavigator.push(FocusStatsPage(habitId: habit.id)),
+        onLongPress: () {
+          unawaited(_openActions(context));
+        },
+        child: Padding(
+          padding: express
+              ? const EdgeInsets.fromLTRB(16, 14, 14, 14)
+              : const EdgeInsets.fromLTRB(16, 12, 10, 12),
+          child: Row(
+            children: [
+              if (express)
+                ExpressBlob(
+                  size: 44,
+                  color: habit.color.shownIn(context).withValues(alpha: 0.18),
+                  shape: ExpressShape.cookie,
+                  child: Icon(LucideIcons.timer, size: 20, color: habit.color.shownIn(context)),
+                )
+              else
+                Icon(LucideIcons.timer, size: 22, color: habit.color.shownIn(context)),
+              SizedBox(width: express ? 14 : 18),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 150),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.l10n.focus_total,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: express
+                          ? ExpressType.headline.at(
+                              16,
+                              weight: 800,
+                              color: context.colors.onSurface,
+                            )
+                          : TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: context.colors.onSurface,
+                            ),
                     ),
-                  ),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: FocusQuickTimers(habit: habit),
+                    const SizedBox(height: 2),
+                    Text(
+                      _focusLine(context, seconds, week, today),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: express
+                          ? ExpressType.body.at(
+                              12.5,
+                              weight: 600,
+                              color: context.tokens.muted,
+                            )
+                          : TextStyle(
+                              fontSize: 12.5,
+                              color: context.tokens.muted,
+                            ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  if (express)
-                    ExpressIconButton(
-                      icon: LucideIcons.play,
-                      tooltip: context.l10n.focus_start,
-                      size: 46,
-                      tint: habit.color.shownIn(context).computeLuminance() > 0.55
-                          ? Colors.black
-                          : Colors.white,
-                      background: habit.color.shownIn(context),
-                      resting: ExpressShape.cookie,
-                      pressed: ExpressShape.flower,
-                      onPressed: () => AppNavigator.push(
-                        focus.isActive
-                            ? const FocusPage()
-                            : FocusPage(
-                                startHabitId: habit.id,
-                                startMinutes: habit.focusMinutes,
-                                breakMinutes: habit.focusBreakMinutes,
-                              ),
-                        fade: true,
-                        name: FocusPage.routeName,
-                      ),
-                    )
-                  else
-                    IconButton(
-                      tooltip: context.l10n.focus_start,
-                      icon: Icon(LucideIcons.circlePlay, color: habit.color.shownIn(context)),
-                      onPressed: () => AppNavigator.push(
-                        focus.isActive
-                            ? const FocusPage()
-                            : FocusPage(
-                                startHabitId: habit.id,
-                                startMinutes: habit.focusMinutes,
-                                breakMinutes: habit.focusBreakMinutes,
-                              ),
-                        fade: true,
-                        name: FocusPage.routeName,
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FocusQuickTimers(habit: habit),
+                ),
+              ),
+              const SizedBox(width: 6),
+              if (express)
+                ExpressIconButton(
+                  icon: LucideIcons.play,
+                  tooltip: context.l10n.focus_start,
+                  size: 46,
+                  tint: habit.color.shownIn(context).computeLuminance() > 0.55
+                      ? Colors.black
+                      : Colors.white,
+                  background: habit.color.shownIn(context),
+                  resting: ExpressShape.cookie,
+                  pressed: ExpressShape.flower,
+                  onPressed: () => pushFocus(
+                    context,
+                    FocusPage(
+                      startHabitId: habit.id,
+                      startMinutes: habit.focusMinutes,
+                      breakMinutes: habit.focusBreakMinutes,
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: context.l10n.focus_start,
+                  icon: Icon(LucideIcons.circlePlay, color: habit.color.shownIn(context)),
+                  onPressed: () => pushFocus(
+                    context,
+                    FocusPage(
+                      startHabitId: habit.id,
+                      startMinutes: habit.focusMinutes,
+                      breakMinutes: habit.focusBreakMinutes,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
           ),
           if (seconds > 0)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              padding: EdgeInsets.fromLTRB(14, 0, 14, express ? 2 : 12),
               child: FocusDailyBars(habit: habit),
             ),
         ],

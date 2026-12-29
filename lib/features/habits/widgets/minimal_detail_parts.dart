@@ -13,6 +13,7 @@ import 'package:streak/core/minimal/minimal_type.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/features/focus/data/focus_session.dart';
 import 'package:streak/features/focus/pages/focus_page.dart';
+import 'package:streak/features/focus/widgets/focus_pill.dart';
 import 'package:streak/features/focus/pages/focus_stats_page.dart';
 import 'package:streak/features/focus/widgets/focus_setup_parts.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
@@ -75,10 +76,16 @@ class MinimalDetailHeader extends StatelessWidget {
 }
 
 class MinimalStreakTiles extends StatelessWidget {
-  const MinimalStreakTiles({super.key, required this.habit, required this.mode});
+  const MinimalStreakTiles({
+    super.key,
+    required this.habit,
+    required this.mode,
+    this.month,
+  });
 
   final Habit habit;
   final HeatmapMode mode;
+  final DateTime? month;
 
   String _format(BuildContext context, int value) => switch (habit.interval) {
     HabitInterval.weekly => context.l10n.count_weeks(value),
@@ -89,7 +96,7 @@ class MinimalStreakTiles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final negative = habit.kind == HabitKind.negative;
-    final (period, count) = periodTotal(context, habit, mode);
+    final (period, count) = periodTotal(context, habit, mode, month: month);
     return MinimalGrid(
       children: [
         if (habit.tracking)
@@ -205,16 +212,13 @@ class _PlayButton extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: () {
           unawaited(
-            AppNavigator.push(
-              active
-                  ? const FocusPage()
-                  : FocusPage(
-                      startHabitId: habit.id,
-                      startMinutes: habit.focusMinutes,
-                      breakMinutes: habit.focusBreakMinutes,
-                    ),
-              fade: true,
-              name: FocusPage.routeName,
+            pushFocus(
+              context,
+              FocusPage(
+                startHabitId: habit.id,
+                startMinutes: habit.focusMinutes,
+                breakMinutes: habit.focusBreakMinutes,
+              ),
             ),
           );
         },

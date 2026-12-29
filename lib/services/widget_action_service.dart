@@ -8,6 +8,7 @@ import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/features/habits/data/completion_ops.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/data/habit_links.dart';
+import 'package:streak/features/habits/data/todo_credit.dart';
 import 'package:streak/features/todos/data/todo.dart';
 import 'package:streak/services/home_widget_service.dart';
 import 'package:streak/services/notification_service.dart';
@@ -39,7 +40,18 @@ class WidgetActionService {
       try {
         final uri = Uri.parse(raw);
         if (uri.queryParameters.containsKey('todoId')) {
-          ticked.addAll(_applyTodo(todos, uri));
+          final id = uri.queryParameters['todoId'];
+          final before = todos.where((todo) => todo.id == id).firstOrNull;
+          final changed = _applyTodo(todos, uri);
+          ticked.addAll(changed);
+          if (changed.isNotEmpty) {
+            touched.addAll(TodoCredit.apply(
+              habits,
+              todos,
+              before: changed.length > 1 ? null : before,
+              after: changed.last,
+            ));
+          }
           continue;
         }
         if (HabitLinks.marksHabit(uri)) {
@@ -60,11 +72,14 @@ class WidgetActionService {
       await LocalStore.writeHabit(habit);
       final before = quiet[id];
       if (before == null ||
-          (!habit.fromLastDone && before == habit.silencesRemindersOn(today))) {
+          (!habit.fromLastDone &&
+              !habit.followsMisses &&
+              before == habit.silencesRemindersOn(today))) {
         continue;
       }
       try {
         await NotificationService().scheduleFor(habit);
+        await NotificationService().dismissShown(habit);
       } catch (e) {
         debugPrint('Widget reminder refresh skipped ($id): $e');
       }
@@ -80,7 +95,7 @@ class WidgetActionService {
     final id = uri.queryParameters['todoId'];
     if (id == null) return const [];
     final index = todos.indexWhere((todo) => todo.id == id);
-    if (index == -1) return const [];
+    if (index == -1 || todos[index].blocksManualCheck) return const [];
 
     if (!todos[index].done && todos[index].repeats) {
       final next = todos[index].nextTime(AppClock.today());
@@ -136,7 +151,7 @@ class WidgetActionService {
     }
     final index = int.tryParse(uri.queryParameters['dayIndex'] ?? '');
     if (index == null) return null;
-    return AppClock.now().subtract(Duration(days: 6 - index)).atMidnight;
+    return AppClock.now().addDays(index - 6).atMidnight;
   }
 
   static String? _applyLink(Map<String, Habit> habits, Uri uri) {
@@ -167,11 +182,30 @@ class WidgetActionService {
       'relapse' => habit.completions.containsKey(target.dayKey)
           ? CompletionOps.clearRelapse(habit, target)
           : CompletionOps.logRelapse(habit, target),
+      'progress' when habit.isScale => CompletionOps.addProgress(
+          habit,
+          target,
+          _nextLevel(habit, target),
+        ),
       'progress' => CompletionOps.addProgress(habit, target, delta),
+      'scale' => CompletionOps.addProgress(
+          habit,
+          target,
+          (int.tryParse(uri.queryParameters['level'] ?? '') ?? 0)
+                  .clamp(0, 5) -
+              (habit.completions[target.dayKey]?.count ?? 0),
+        ),
+      'step' => CompletionOps.setStep(
+          habit, target, uri.queryParameters['step'] ?? '', true),
       _ => CompletionOps.toggle(habit, target),
     };
 
     habits[habitId] = habit.copyWith(completions: completions);
     return habitId;
+  }
+
+  static double _nextLevel(Habit habit, DateTime day) {
+    final level = (habit.completions[day.dayKey]?.count ?? 0).round();
+    return (level >= 5 ? 1 : level + 1) - level.toDouble();
   }
 }

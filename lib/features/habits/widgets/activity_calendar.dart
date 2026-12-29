@@ -8,6 +8,7 @@ import 'package:streak/core/i18n/date_labels.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/data/habit_note.dart';
 import 'package:streak/features/habits/state/notes_controller.dart';
+import 'package:streak/features/habits/widgets/day_marks.dart';
 import 'package:streak/features/habits/widgets/habit_heatmap.dart';
 import 'package:streak/features/habits/widgets/note_widgets.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
@@ -19,12 +20,14 @@ class ActivityCalendar extends StatefulWidget {
     required this.habit,
     required this.onToggle,
     this.onLongPress,
+    this.onMonth,
     this.showNotes = false,
   });
 
   final Habit habit;
   final void Function(DateTime date) onToggle;
   final void Function(DateTime date)? onLongPress;
+  final ValueChanged<DateTime>? onMonth;
   final bool showNotes;
 
   @override
@@ -32,7 +35,7 @@ class ActivityCalendar extends StatefulWidget {
 }
 
 class _ActivityCalendarState extends State<ActivityCalendar> {
-  final _today = AppClock.now();
+  DateTime get _today => AppClock.now();
   late DateTime _month = DateTime(_today.year, _today.month, 1);
 
   int _weeksFor(int weekStart) {
@@ -54,8 +57,10 @@ class _ActivityCalendarState extends State<ActivityCalendar> {
   bool _isToday(DateTime d) =>
       d.year == _today.year && d.month == _today.month && d.day == _today.day;
 
-  void _shift(int by) =>
-      setState(() => _month = DateTime(_month.year, _month.month + by, 1));
+  void _shift(int by) {
+    setState(() => _month = DateTime(_month.year, _month.month + by, 1));
+    widget.onMonth?.call(_month);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +79,8 @@ class _ActivityCalendarState extends State<ActivityCalendar> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                Expanded(
+                  child: Text(
                   _month.year == _today.year
                       ? DateFormat('MMMM', Localizations.localeOf(context).toString())
                           .format(_month)
@@ -84,6 +90,7 @@ class _ActivityCalendarState extends State<ActivityCalendar> {
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: scheme.onSurface,
+                  ),
                   ),
                 ),
                 Row(
@@ -181,13 +188,16 @@ class _CalendarCell extends StatelessWidget {
         !outOfScope &&
         (negative || (habit.capsAmount && (habit.completions[date.dayKey]?.count ?? 0) > 0));
     final paused = isCurrentMonth && !outOfScope && habit.isNeutralOn(date);
+    final mark = isCurrentMonth && !beforeCreation ? dayMarkOf(habit, date) : null;
     final tappable = isCurrentMonth && !future;
     final danger = context.tokens.danger;
     final count = future ? 0.0 : (habit.completions[date.dayKey]?.count ?? 0);
     final quantity = habit.kind == HabitKind.quantitative;
 
     final Color? fillColor;
-    if (paused) {
+    if (mark != null) {
+      fillColor = Colors.transparent;
+    } else if (paused) {
       fillColor = context.tokens.info.withValues(alpha: 0.5);
     } else if (isCurrentMonth && relapsed) {
       fillColor = danger;
@@ -214,8 +224,10 @@ class _CalendarCell extends StatelessWidget {
             (ratioFill && count > 0));
 
     final Color textColor;
-    if (filledStrong) {
-      textColor = (relapsed ? danger : habit.color.shownIn(context)).computeLuminance() > 0.5
+    if (mark != null) {
+      textColor = mark.ink(context);
+    } else if (filledStrong) {
+      textColor = (relapsed ? danger : habit.color.shownIn(context)).computeLuminance() > 0.48
           ? Colors.black
           : Colors.white;
     } else if (!isCurrentMonth) {
@@ -226,6 +238,8 @@ class _CalendarCell extends StatelessWidget {
       textColor = scheme.onSurface;
     }
 
+    final pinned = mark == null &&
+        !context.watch<SettingsController>().isMinimalStyle;
     final types = !showNotes || !isCurrentMonth
         ? const <NoteType>{}
         : context.watch<NotesController>().typesFor(habit.id, date.dayKey);
@@ -243,7 +257,10 @@ class _CalendarCell extends StatelessWidget {
           onLongPress: isCurrentMonth && onLongPress != null
               ? () => onLongPress!(date)
               : null,
-          child: AnimatedContainer(
+          child: DayMarkTile(
+            mark: mark,
+            radius: 10,
+            child: AnimatedContainer(
             duration: const Duration(milliseconds: 280),
             height: quantity ? 44 : 38,
             decoration: BoxDecoration(
@@ -254,13 +271,23 @@ class _CalendarCell extends StatelessWidget {
                   ? Border.all(color: habit.color.shownIn(context).withValues(alpha: 0.5))
                   : null,
             ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+            LayoutBuilder(
+              builder: (context, box) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+              width: box.maxWidth,
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   '${date.day}',
                   style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
                 ),
+                if (mark != null)
+                  mark.glyph(context, 12),
                 if (quantity && isCurrentMonth && count > 0)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -278,12 +305,23 @@ class _CalendarCell extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (types.isNotEmpty) ...[
+                if (types.isNotEmpty && !pinned) ...[
                   const SizedBox(height: 2),
                   NoteDots(types: types, size: 4),
                 ],
               ],
+              ),
+              ),
+              ),
             ),
+            if (types.isNotEmpty && pinned)
+              Positioned(
+                bottom: quantity ? 2 : 4,
+                child: NoteDots(types: types, size: 4),
+              ),
+              ],
+            ),
+          ),
           ),
         ),
       ),

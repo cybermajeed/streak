@@ -4,17 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:streak/features/desk_island/desk_island_host.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/extensions/inset_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/core/utils/app_dirs.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
+import 'package:streak/core/widgets/number_keypad_dialog.dart';
 import 'package:streak/core/widgets/section_label.dart';
 import 'package:streak/features/settings/data_folder_actions.dart';
+import 'package:streak/features/settings/font_actions.dart';
 import 'package:streak/features/settings/pages/about_page.dart';
 import 'package:streak/features/settings/pages/app_style_page.dart';
 import 'package:streak/features/settings/pages/archived_habits_page.dart';
 import 'package:streak/features/settings/settings_actions.dart';
+import 'package:streak/features/settings/widgets/support_thanks.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/settings/widgets/import_apps_card.dart';
 import 'package:streak/features/settings/widgets/minimal_settings_widgets.dart';
@@ -32,9 +37,9 @@ class MinimalSettingsPage extends StatelessWidget {
     final settings = context.watch<SettingsController>();
 
     return Scaffold(
-      appBar: AppBar(toolbarHeight: 52),
+      appBar: AppBar(toolbarHeight: 52, leading: minimalBack(context)),
       body: ListView(
-        padding: context.pagePadding(22, 0, 22, 40),
+        padding: context.pagePadding(20, 0, 20, 40),
         children: [
           _ProfileRow(
             name: settings.profileName.isEmpty
@@ -306,17 +311,29 @@ class _AppearancePage extends StatelessWidget {
               onTap: () => showBackgroundSheet(context),
             ),
             SoftRow(
+              icon: LucideIcons.type,
+              title: context.l10n.font_file,
+              subtitle: context.l10n.font_sub,
+              value: fontLabel(context, settings),
+              onTap: () => pickAppFont(context),
+            ),
+            SoftRow(
               icon: LucideIcons.squareCheck,
               title: context.l10n.check_style,
               subtitle: context.l10n.check_style_sub,
               value: [
                 context.l10n.square,
                 context.l10n.circle,
+                context.l10n.check_flame,
               ][settings.checkStyle],
               onTap: () => showOptionSheet(
                 context,
                 title: context.l10n.check_style,
-                options: [context.l10n.square, context.l10n.circle],
+                options: [
+                  context.l10n.square,
+                  context.l10n.circle,
+                  context.l10n.check_flame,
+                ],
                 index: settings.checkStyle,
                 onSelected: settings.setCheckStyle,
               ),
@@ -426,6 +443,13 @@ class _PreferencesPage extends StatelessWidget {
               value: SettingsActions.languageLabel(context, settings.localeCode),
               onTap: () => showLanguageSheet(context),
             ),
+            if (!isMobile)
+              SoftRow(
+                icon: LucideIcons.keyboard,
+                title: context.l10n.shortcuts_title,
+                subtitle: context.l10n.shortcuts_sub,
+                onTap: AppShortcuts.showHelp,
+              ),
             SoftRow(
               icon: LucideIcons.calendarDays,
               title: context.l10n.week_starts_on,
@@ -460,7 +484,7 @@ class _PreferencesPage extends StatelessWidget {
                 title: context.l10n.day_start,
                 options: SettingsActions.dayStartLabels(context),
                 index: settings.dayCutoff,
-                onSelected: settings.setDayCutoff,
+                onSelected: (hour) => SettingsActions.setDayCutoff(context, hour),
               ),
             ),
             SoftRow(
@@ -602,6 +626,36 @@ class _PreferencesPage extends StatelessWidget {
         SectionLabel(context.l10n.prefs_features),
         SoftCard(
           children: [
+            if (DeskIslandHost.supported)
+              SoftRow(
+                icon: LucideIcons.panelTopOpen,
+                title: context.l10n.desk_island,
+                subtitle: context.l10n.desk_island_sub,
+                trailing: _SoftSwitch(
+                  value: settings.deskIsland,
+                  onChanged: settings.setDeskIsland,
+                ),
+              ),
+            if (DeskIslandHost.supported)
+              SoftRow(
+                icon: LucideIcons.minimize2,
+                title: context.l10n.tray_minimize,
+                subtitle: context.l10n.tray_minimize_sub,
+                trailing: _SoftSwitch(
+                  value: settings.minimizeToTray,
+                  onChanged: settings.setMinimizeToTray,
+                ),
+              ),
+            if (DeskIslandHost.supported)
+              SoftRow(
+                icon: LucideIcons.power,
+                title: context.l10n.start_with_windows,
+                subtitle: context.l10n.start_with_windows_sub,
+                trailing: _SoftSwitch(
+                  value: settings.startWithWindows,
+                  onChanged: settings.setStartWithWindows,
+                ),
+              ),
             SoftRow(
               icon: LucideIcons.timer,
               title: context.l10n.focus,
@@ -611,6 +665,25 @@ class _PreferencesPage extends StatelessWidget {
                 onChanged: settings.setFocusEnabled,
               ),
             ),
+            if (settings.focusEnabled)
+              SoftRow(
+                icon: LucideIcons.target,
+                title: context.l10n.focus_daily_goal,
+                subtitle: context.l10n.focus_daily_goal_sub,
+                value: settings.focusDailyGoal == 0
+                    ? context.l10n.off
+                    : context.l10n.minutes_short('${settings.focusDailyGoal}'),
+                onTap: () async {
+                  final value = await showNumberKeypadDialog(
+                    context,
+                    title: context.l10n.focus_daily_goal,
+                    value: settings.focusDailyGoal.toDouble(),
+                    unit: context.l10n.unit_min_short,
+                    min: 0,
+                  );
+                  if (value != null) settings.setFocusDailyGoal(value.round());
+                },
+              ),
             SoftRow(
               icon: LucideIcons.notebookPen,
               title: context.l10n.notes,
@@ -637,6 +710,16 @@ class _PreferencesPage extends StatelessWidget {
                 value: SettingsActions.todoStyles(context)[
                     settings.todoPapers ? 1 : 0],
                 onTap: () => SettingsActions.pickTodoStyle(context),
+              ),
+            if (settings.todosEnabled)
+              SoftRow(
+                icon: LucideIcons.wandSparkles,
+                title: context.l10n.smart_titles,
+                subtitle: context.l10n.smart_titles_sub,
+                trailing: _SoftSwitch(
+                  value: settings.smartTitles,
+                  onChanged: settings.setSmartTitles,
+                ),
               ),
             SoftRow(
               icon: LucideIcons.moveHorizontal,
@@ -666,12 +749,31 @@ class _PreferencesPage extends StatelessWidget {
               ),
             ),
             SoftRow(
+              icon: LucideIcons.heartHandshake,
+              title: context.l10n.second_chances,
+              subtitle: context.l10n.second_chances_sub,
+              trailing: _SoftSwitch(
+                value: settings.secondChances,
+                onChanged: (value) =>
+                    SettingsActions.setSecondChances(context, value),
+              ),
+            ),
+            SoftRow(
               icon: LucideIcons.chartPie,
               title: context.l10n.today_progress_option,
               subtitle: context.l10n.today_progress_option_sub,
               trailing: _SoftSwitch(
                 value: settings.showTodayProgress,
                 onChanged: settings.setShowTodayProgress,
+              ),
+            ),
+            SoftRow(
+              icon: LucideIcons.calendarRange,
+              title: context.l10n.today_week_strip,
+              subtitle: context.l10n.today_week_strip_sub,
+              trailing: _SoftSwitch(
+                value: settings.todayWeekStrip,
+                onChanged: settings.setTodayWeekStrip,
               ),
             ),
             SoftRow(
@@ -682,6 +784,24 @@ class _PreferencesPage extends StatelessWidget {
                 value: settings.quietWhenDone,
                 onChanged: (v) =>
                     SettingsActions.toggleQuietWhenDone(context, v),
+              ),
+            ),
+            SoftRow(
+              icon: LucideIcons.trophy,
+              title: context.l10n.streak_alerts,
+              subtitle: context.l10n.streak_alerts_sub,
+              trailing: _SoftSwitch(
+                value: settings.streakAlerts,
+                onChanged: settings.setStreakAlerts,
+              ),
+            ),
+            SoftRow(
+              icon: LucideIcons.shieldCheck,
+              title: context.l10n.confirm_undo,
+              subtitle: context.l10n.confirm_undo_sub,
+              trailing: _SoftSwitch(
+                value: settings.confirmUndo,
+                onChanged: settings.setConfirmUndo,
               ),
             ),
           ],
@@ -746,12 +866,14 @@ class _SoftSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Transform.scale(
-      scale: 0.82,
-      child: Switch(
-        value: value,
-        onChanged: onChanged,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    return SizedBox(
+      height: 33,
+      child: FittedBox(
+        child: Switch(
+          value: value,
+          onChanged: onChanged,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     );
   }
@@ -767,7 +889,7 @@ class _DataPage extends StatelessWidget {
       subtitle: context.l10n.data_sub,
       children: [
         ImportAppsCard(onTap: () => SettingsActions.importFromApp(context)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         SoftCard(
           children: [
             SoftRow(
@@ -864,6 +986,7 @@ class _SupportPage extends StatelessWidget {
             ),
           ],
         ),
+        const SupportThanks(),
       ],
     );
   }

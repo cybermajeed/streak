@@ -66,6 +66,8 @@ class AppLockGate extends StatefulWidget {
 
   final Widget child;
 
+  static final locked = ValueNotifier<bool>(false);
+
   @override
   State<AppLockGate> createState() => _AppLockGateState();
 }
@@ -80,10 +82,11 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _locked = context.read<SettingsController>().appLock;
+    if (!_locked) return;
+    AppLockService.setSecure(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!context.read<SettingsController>().appLock) return;
-      AppLockService.setSecure(true);
-      _cover();
+      AppLockGate.locked.value = true;
       _unlock();
     });
   }
@@ -102,7 +105,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
     if (state == AppLifecycleState.paused) {
       if (_asking) return;
-      _leftAt = DateTime.now();
+      if (!_locked) _leftAt = DateTime.now();
       _wasHidden = true;
       _cover();
       return;
@@ -119,6 +122,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       _unlock();
     } else {
       setState(() => _locked = false);
+      AppLockGate.locked.value = false;
     }
   }
 
@@ -130,6 +134,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void _cover() {
     if (_locked) return;
     setState(() => _locked = true);
+    AppLockGate.locked.value = true;
   }
 
   Future<void> _unlock() async {
@@ -144,13 +149,17 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void _open() {
     _leftAt = null;
     setState(() => _locked = false);
+    AppLockGate.locked.value = false;
   }
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        widget.child,
+        ExcludeFocus(
+          excluding: _locked,
+          child: ExcludeSemantics(excluding: _locked, child: widget.child),
+        ),
         if (_locked)
           Positioned.fill(
             child: _pinMode

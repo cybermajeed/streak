@@ -16,6 +16,7 @@ import 'package:streak/core/extensions/clock_extensions.dart';
 import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/icons/habit_glyph.dart';
+import 'package:streak/features/habits/widgets/scale_faces.dart';
 import 'package:streak/features/habits/widgets/relapse_dialog.dart';
 import 'package:streak/core/widgets/cover_image.dart';
 import 'package:streak/core/widgets/scrolling_text.dart';
@@ -68,6 +69,8 @@ class ExpressHabitCard extends StatelessWidget {
           )
         : expressSurface(context);
 
+    final nudge = Directionality.of(context) == TextDirection.rtl ? -6.0 : 6.0;
+
     return ExpressSquish(
       onTap: onOpen,
       onLongPress: onLongPress,
@@ -87,6 +90,7 @@ class ExpressHabitCard extends StatelessWidget {
                 child: CoverImage(
                   path: habit.coverPath,
                   clarity: habit.coverClarity,
+                  spot: habit.coverSpot,
                 ),
               ),
               Positioned.fill(
@@ -96,13 +100,13 @@ class ExpressHabitCard extends StatelessWidget {
               ),
             ],
             Padding(
-              padding: EdgeInsets.fromLTRB(14, 14, 14, compact ? 14 : 12),
+              padding: EdgeInsetsDirectional.fromSTEB(14, 14, 8, compact ? 14 : 12),
               child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                _Glyph(habit: habit, done: done),
+                _Glyph(habit: habit, done: done, bare: cover && habit.bareIcon),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -134,15 +138,23 @@ class ExpressHabitCard extends StatelessWidget {
             ),
             if (quantitative) ...[
               const SizedBox(height: 12),
-              _QuantWave(habit: habit),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: _QuantWave(habit: habit),
+              ),
             ],
             if (habit.hasSubsteps) ...[
               const SizedBox(height: 6),
-              HabitStepsPanel(habit: habit),
+              Transform.translate(
+                offset: Offset(-nudge, 0),
+                child: HabitStepsPanel(habit: habit),
+              ),
             ],
             if (settings.cardActivity && !compact && !quantitative) ...[
               const SizedBox(height: 12),
-              switch (mode) {
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: switch (mode) {
                 HeatmapMode.week => ExpressStreakRow(
                     habit: habit,
                     height: 48,
@@ -154,7 +166,8 @@ class ExpressHabitCard extends StatelessWidget {
                     mode: HeatmapMode.year,
                     compact: true,
                   ),
-              },
+                },
+              ),
             ],
           ],
               ),
@@ -167,10 +180,11 @@ class ExpressHabitCard extends StatelessWidget {
 }
 
 class _Glyph extends StatelessWidget {
-  const _Glyph({required this.habit, required this.done});
+  const _Glyph({required this.habit, required this.done, required this.bare});
 
   final Habit habit;
   final bool done;
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
@@ -180,14 +194,14 @@ class _Glyph extends StatelessWidget {
       width: 48,
       height: 48,
       decoration: ShapeDecoration(
-        color: habit.color.shownIn(context).withValues(alpha: done ? 0.28 : 0.16),
+        color: habit.color.shownIn(context).withValues(alpha: bare ? 0 : done ? 0.28 : 0.16),
         shape: ExpressBorder(
           shape: done
               ? ExpressShape.cookie.copyWith(rotation: 0.2)
               : ExpressShape.squircle,
         ),
       ),
-      child: HabitGlyph(glyph: habit.icon, color: habit.color.shownIn(context), size: 23),
+      child: HabitGlyph(glyph: habit.icon, color: habit.color.shownIn(context), size: bare ? 31 : 23),
     );
   }
 }
@@ -259,9 +273,11 @@ class _Pill extends StatelessWidget {
             Icon(icon, size: 12, color: tint),
             const SizedBox(width: 4),
           ],
-          Text(
-            text,
-            style: ExpressType.body.at(12, weight: 700, color: tint),
+          Flexible(
+            child: Text(
+              text,
+              style: ExpressType.body.at(12, weight: 700, color: tint),
+            ),
           ),
         ],
       ),
@@ -282,6 +298,23 @@ class _QuantWave extends StatelessWidget {
     final unit = habit.isTimeAmount || habit.unitLabel.isEmpty
         ? ''
         : ' ${habit.unitLabel}';
+    if (habit.isScale) {
+      final level = scaleLevelOf(count);
+      return Row(
+        children: [
+          ScaleFace(level: level, size: 22),
+          const SizedBox(width: 8),
+          Text(
+            level > 0 ? scaleLabel(context, level) : context.l10n.scale_pick_title,
+            style: ExpressType.body.at(
+              12.5,
+              weight: 700,
+              color: level > 0 ? context.colors.onSurface : context.tokens.muted,
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,6 +380,8 @@ class ExpressAction extends StatelessWidget {
     if (!await confirmUnscheduledDay(context, habit: habit, date: today)) {
       return;
     }
+    if (!context.mounted) return;
+    if (habit.isScale) return pickScaleLevel(context, habit, today);
     await controller.addProgress(habit.id, today, habit.incrementAmount);
   }
 
@@ -392,6 +427,9 @@ class ExpressAction extends StatelessWidget {
         size: size,
         circle: context.watch<SettingsController>().isCircleCheck,
         restAlpha: habit.kind == HabitKind.positive ? 0.3 : 0.7,
+        flame: habit.kind == HabitKind.positive &&
+            !habit.needsFocusSession &&
+            context.watch<SettingsController>().isFlameCheck,
         onTap: onTap,
         onLongPress: habit.kind == HabitKind.quantitative
             ? () => unawaited(addCustomAmount(context, habit))

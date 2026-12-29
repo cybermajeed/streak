@@ -178,6 +178,36 @@ void main() {
       );
     });
 
+    test('a few days off from today pause until the end and keep the streak', () {
+      final yesterday = today.subtract(const Duration(days: 1));
+      final end = today.atMidnight.addDays(2);
+      final habit = _base(
+        completions: completed([yesterday, today.subtract(const Duration(days: 2))]),
+        vacations: [VacationPeriod(start: today, end: end)],
+      );
+      expect(habit.isOnVacation, isTrue);
+      expect(habit.vacationEnd, end);
+      expect(habit.isPausedOn(end), isTrue);
+      expect(habit.isPausedOn(end.addDays(1)), isFalse);
+      expect(habit.currentStreak, 2);
+    });
+
+    test('a whole week off does not break a weekly streak', () {
+      final week = today.atMidnight.startOfWeek(DateTime.monday);
+      Habit off(int days) => _base(
+            completions: completed([week.addDays(-21), week.addDays(-7), today]),
+            vacations: [
+              VacationPeriod(
+                start: week.addDays(-14),
+                end: week.addDays(days - 15),
+              ),
+            ],
+          ).copyWith(interval: HabitInterval.weekly);
+      expect(off(7).currentStreak, 3);
+      expect(off(7).longestStreak, 3);
+      expect(off(6).currentStreak, 2);
+    });
+
     test('vacation round-trips through serialization', () {
       final vac = VacationPeriod(
         start: today.subtract(const Duration(days: 3)),
@@ -275,7 +305,7 @@ void main() {
     });
 
     test('tapping a negative before it existed logs the relapse', () {
-      final before = today.subtract(const Duration(days: 40));
+      final before = today.addDays(-40);
       final habit = _base(kind: HabitKind.negative, createdAt: today);
 
       final tapped = CompletionOps.toggle(habit, before);
@@ -289,7 +319,7 @@ void main() {
     });
 
     test('a negative reaches back to its oldest relapse', () {
-      final before = today.subtract(const Duration(days: 40));
+      final before = today.addDays(-40);
       final habit = _base(kind: HabitKind.negative, createdAt: today).copyWith(
         completions: {
           before.dayKey: Completion(date: before.dayKey, count: 1, hour: 9),
@@ -298,7 +328,7 @@ void main() {
 
       expect(habit.startedAt, before.atMidnight);
       expect(habit.isCompletedOn(before), isFalse);
-      expect(habit.isCompletedOn(before.add(const Duration(days: 1))), isTrue);
+      expect(habit.isCompletedOn(before.addDays(1)), isTrue);
       expect(habit.isCompletedOn(before.subtract(const Duration(days: 1))),
           isFalse);
       expect(habit.currentStreak, 40);
@@ -350,7 +380,7 @@ void main() {
     });
 
     test('a relapse mistakenly stored before createdAt can be tapped away', () {
-      final before = today.subtract(const Duration(days: 40));
+      final before = today.addDays(-40);
       final habit = _base(
         kind: HabitKind.negative,
         createdAt: today,

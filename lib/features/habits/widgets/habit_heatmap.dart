@@ -7,6 +7,7 @@ import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/i18n/date_labels.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/features/habits/data/habit.dart';
+import 'package:streak/features/habits/widgets/day_marks.dart';
 import 'package:streak/features/habits/widgets/day_stamp.dart';
 import 'package:streak/features/habits/widgets/heatmap_path.dart';
 import 'package:streak/features/habits/state/notes_controller.dart';
@@ -14,6 +15,19 @@ import 'package:streak/features/habits/widgets/note_widgets.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 
 enum HeatmapMode { week, month, year, mini }
+
+const kCardWeeks = 5;
+
+DateTime cardWeeksStart(DateTime today, int weekStart) =>
+    today.startOfWeek(weekStart).addDays(-7 * (kCardWeeks - 1));
+
+String cardDayNumber(BuildContext context, DateTime date) {
+  if (date.day != 1) return '${date.day}';
+  final month = DateFormat.MMM(Localizations.localeOf(context).toString())
+      .format(date)
+      .replaceAll('.', '');
+  return month.isEmpty ? month : month[0].toUpperCase() + month.substring(1);
+}
 
 Color heatmapCellColor(
   BuildContext context,
@@ -26,6 +40,8 @@ Color heatmapCellColor(
   final scheme = context.colors;
   final today = AppClock.today();
   final beforeCreation = date.atMidnight.isBefore(habit.startedAt);
+  final mark = beforeCreation ? null : dayMarkOf(habit, date);
+  if (mark != null) return mark.fill;
 
   if (!beforeCreation && !date.isAfter(today) && habit.isNeutralOn(date)) {
     return context.tokens.info.withValues(alpha: 0.5);
@@ -95,6 +111,8 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
   static const _monthCellMax = 40.0;
 
   static const _monthGapMax = 12.0;
+
+  static const _monthCellWide = 52.0;
 
   final _scroll = ScrollController();
   bool _scrolled = false;
@@ -171,9 +189,14 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
         final date = start.addDays(i);
         final future = date.isAfter(_today);
         final fill = _cell(context, date);
-        final ink = fill.a < 0.55
-            ? context.tokens.muted
-            : (fill.computeLuminance() > 0.55 ? Colors.black : Colors.white);
+        final mark = dayMarkOf(widget.habit, date);
+        final ink = mark != null
+            ? mark.ink(context)
+            : fill.a < 0.55
+            ? (!future && widget.habit.kind == HabitKind.negative
+                ? context.colors.onSurface
+                : context.tokens.muted)
+            : (fill.computeLuminance() > 0.48 ? Colors.black : Colors.white);
 
         return Expanded(
           child: Padding(
@@ -205,13 +228,21 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
                             : null,
                       ),
                       child: ExcludeSemantics(
-                        child: MediaQuery.withClampedTextScaling(
-                          maxScaleFactor: 1.15,
-                          child: DayStamp(
-                            date: date,
-                            label: labels[i].replaceAll('.', '').toUpperCase(),
-                            compact: compact,
-                            color: future ? ink.withValues(alpha: 0.45) : ink,
+                        child: DayMarkTile(
+                          mark: mark,
+                          radius: widget.circle ? 16 : 11,
+                          child: DayMarkCorner(
+                            mark: mark,
+                            inset: widget.circle ? 5 : 3,
+                            child: MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.15,
+                              child: DayStamp(
+                                date: date,
+                                label: labels[i].replaceAll('.', '').toUpperCase(),
+                                compact: compact,
+                                color: future ? ink.withValues(alpha: 0.45) : ink,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -310,6 +341,7 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
                         alpha: 0.4,
                       )
                     : _cell(context, date, inScope: inScope);
+                final mark = inScope ? dayMarkOf(widget.habit, date) : null;
                 return Padding(
                   padding: EdgeInsets.only(bottom: gap),
                   child: _tappable(
@@ -326,6 +358,9 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
                               ? _todayRing(context, fill, 1.5)
                               : null,
                         ),
+                        child: mark == null
+                            ? null
+                            : DayMarkTile(mark: mark, radius: radius),
                       ),
                     ),
                   ),
@@ -355,11 +390,8 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
   Widget _monthCalendar(BuildContext context) {
     final weekStart = context.watch<SettingsController>().weekStart;
     final monthStart = DateTime(_today.year, _today.month, 1);
-    final first = monthStart.startOfWeek(weekStart);
-    final lastDay = DateTime(_today.year, _today.month + 1, 0);
-    final weeks =
-        ((lastDay.startOfWeek(weekStart).epochDay - first.epochDay) / 7).round() +
-        1;
+    final first = cardWeeksStart(_today, weekStart);
+    const weeks = kCardWeeks;
     final path = heatmapPathOn(context);
 
     return LayoutBuilder(
@@ -370,10 +402,10 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
         final maxGap = path ? heatmapPathGap : _monthGapMax;
         if (gap > maxGap) {
           gap = maxGap;
-          side = (constraints.maxWidth - gap * 6) / 7;
+          side = ((constraints.maxWidth - gap * 6) / 7).clamp(0.0, _monthCellWide);
         }
 
-        return Column(
+        return SizedBox(width: side * 7 + gap * 6, child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!widget.compact)
@@ -398,7 +430,6 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
           inkFor: (column, row) => _pathInk(
             context,
             first.addDays(row * 7 + column),
-            inMonth: true,
           ),
           child: Column(
             children: [
@@ -409,11 +440,9 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(7, (d) {
                 final date = first.addDays(w * 7 + d);
-                final inMonth = date.month == _today.month;
-                final future = date.isAfter(_today);
-                final fill = !inMonth
-                    ? Colors.transparent
-                    : future
+                final mark = dayMarkOf(widget.habit, date);
+                final future = date.isAfter(_today) && mark == null;
+                final fill = future
                     ? context.colors.surfaceContainerHighest.withValues(
                         alpha: 0.4,
                       )
@@ -425,15 +454,27 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
                       ? _todayRing(context, fill, widget.compact ? 1.2 : 1.5)
                       : null,
                 );
-                final number = inMonth && side >= 20
-                    ? _dayNumber(context, date, fill, side, future: future)
+                final shown = side >= 20
+                    ? DayMarkCorner(
+                        mark: mark,
+                        size: (side * 0.28).clamp(8.0, 11.0),
+                        inset: widget.circle ? side * 0.12 : 2,
+                        child: _dayNumber(context, date, fill, side, future: future),
+                      )
                     : null;
+                final number = mark == null
+                    ? shown
+                    : DayMarkTile(
+                        mark: mark,
+                        radius: widget.circle ? side / 2 : 9,
+                        child: shown,
+                      );
                 return SizedBox(
                   width: side,
                   height: side,
                   child: _tappable(
                     date: date,
-                    enabled: inMonth,
+                    enabled: true,
                     child: widget.compact
                         ? DecoratedBox(decoration: decoration, child: number)
                         : AnimatedContainer(
@@ -450,7 +491,7 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
           ),
         ),
       ],
-        );
+        ));
       },
     );
   }
@@ -469,13 +510,17 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
         : future
             ? context.tokens.muted.withValues(alpha: 0.5)
             : today
-                ? context.colors.primary
+                ? widget.habit.color.shownIn(context)
                 : context.tokens.muted;
     return Center(
       child: Text(
-        '${date.day}',
+        cardDayNumber(context, date),
+        maxLines: 1,
+        overflow: TextOverflow.clip,
         style: TextStyle(
-          fontSize: (side * 0.36).clamp(9.0, 14.0),
+          fontSize: date.day == 1
+              ? (side * 0.28).clamp(8.0, 11.0)
+              : (side * 0.36).clamp(9.0, 14.0),
           fontWeight: filled || today ? FontWeight.w800 : FontWeight.w600,
           height: 1,
           color: color,
@@ -492,6 +537,8 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
   }
 
   Widget _yearCell(BuildContext context, DateTime date, double cell) {
+    final mark = dayMarkOf(widget.habit, date);
+    final radius = widget.circle ? cell / 2 : 3.0;
     return _tappable(
       date: date,
       enabled: true,
@@ -501,15 +548,17 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: _cell(context, date),
-            borderRadius: BorderRadius.circular(widget.circle ? cell / 2 : 3),
+            borderRadius: BorderRadius.circular(radius),
           ),
+          child: mark == null ? null : DayMarkTile(mark: mark, radius: radius),
         ),
       ),
     );
   }
 
   Widget _yearGrid(BuildContext context) {
-    const columns = 53;
+    final history = (_today.epochDay - _weekOf(widget.habit.startedAt).epochDay) ~/ 7 + 1;
+    final columns = history < 53 ? 53 : (history > 520 ? 520 : history);
     final path = heatmapPathOn(context);
     final gap = path ? heatmapPathGap : 3.0;
     const cell = 13.0;
@@ -542,7 +591,7 @@ class _HabitHeatmapState extends State<HabitHeatmap> {
           final prevDate = start.addDays((col - 1) * 7);
           final isNewMonth = col == 0 || colDate.month != prevDate.month;
           return Padding(
-            padding: EdgeInsets.only(right: gap),
+            padding: EdgeInsetsDirectional.only(end: gap),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

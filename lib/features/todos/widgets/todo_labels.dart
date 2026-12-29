@@ -19,6 +19,7 @@ List<String> todoPriorityLabels(BuildContext context) => [
     ];
 
 String todoGroupLabel(BuildContext context, TodoGroup group) => switch (group) {
+      TodoGroup.pinned => context.l10n.todo_pinned,
       TodoGroup.overdue => context.l10n.todo_overdue,
       TodoGroup.today => context.l10n.today,
       TodoGroup.tomorrow => context.l10n.tomorrow,
@@ -32,6 +33,13 @@ String todoDueLabel(BuildContext context, Todo todo) {
   final date = todoDateLabel(context, due);
   final time = todo.time;
   return time == null ? date : '$date · ${time.format(context)}';
+}
+
+String? todoDaysLeft(BuildContext context, Todo todo) {
+  final due = todo.due;
+  if (due == null || todo.done || todo.repeat != null) return null;
+  final days = due.epochDay - AppClock.today().epochDay;
+  return days < 2 ? null : context.l10n.todo_days_left(days);
 }
 
 String todoDateLabel(BuildContext context, DateTime date) {

@@ -24,7 +24,7 @@ class FocusService {
 
   static Future<void> Function()? onPending;
 
-  static bool get _available => !kIsWeb && Platform.isAndroid;
+  static bool get _available => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   static void listen() {
     if (!_available) return;
@@ -55,6 +55,7 @@ class FocusService {
     required String endTitle,
     required String endBody,
     required bool hold,
+    required bool vibrate,
     required List<Map<String, Object>> upcoming,
   }) =>
       _invoke('show', {
@@ -78,8 +79,13 @@ class FocusService {
         'endTitle': endTitle,
         'endBody': endBody,
         'hold': hold,
+        'vibrate': vibrate,
         'upcoming': upcoming,
       });
+
+  static Future<void> vibrate({bool trial = false}) async {
+    if (Platform.isAndroid) await _invoke('vibrate', {'trial': trial});
+  }
 
   static Future<void> hide() => _invoke('hide', const {});
 

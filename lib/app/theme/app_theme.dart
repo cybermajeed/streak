@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:streak/app/theme/app_font.dart';
 import 'package:streak/app/theme/app_palette.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/app/theme/color_themes.dart';
@@ -116,7 +117,7 @@ class AppTheme {
 
     return base.copyWith(
       primary: accent,
-      onPrimary: accent.computeLuminance() > 0.5 ? Colors.black : Colors.white,
+      onPrimary: accent.computeLuminance() > 0.179 ? Colors.black : Colors.white,
       surface: dark ? const Color(0xFF121212) : const Color(0xFFF2F2F2),
       surfaceContainerLowest:
           dark ? const Color(0xFF171717) : const Color(0xFFFFFFFF),
@@ -148,7 +149,7 @@ class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.transparent,
-      fontFamily: ExpressType.family,
+      fontFamily: AppFont.of(ExpressType.family),
       textTheme: text,
       visualDensity: VisualDensity.standard,
       splashFactory: NoSplash.splashFactory,
@@ -170,7 +171,8 @@ class AppTheme {
         color: container,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: scheme.surfaceContainerLow,
@@ -225,14 +227,14 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     final minimal = style == 1;
     final accent = colors?.accent ?? adaptAccent(seed, isDark);
-    final font = minimal ? _fontFamily : classicFont;
+    final font = AppFont.of(minimal ? _fontFamily : classicFont);
 
     final base = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: brightness,
     ).copyWith(
       primary: accent,
-      onPrimary: accent.computeLuminance() > 0.5 ? Colors.black : Colors.white,
+      onPrimary: accent.computeLuminance() > 0.179 ? Colors.black : Colors.white,
       surface: isDark
           ? (minimal ? AppPalette.paperDark : AppPalette.darkSurface)
           : (minimal ? const Color(0xFFFFFFFF) : const Color(0xFFFAFAFC)),
@@ -286,6 +288,7 @@ class AppTheme {
         shadowColor: Colors.black.withValues(alpha: 0.35),
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
           side: minimal ? BorderSide.none : cardEdge(isDark),
@@ -311,7 +314,7 @@ class AppTheme {
         titleTextStyle: minimal
             ? MinimalType.display(22, color: scheme.onSurface)
             : TextStyle(
-                fontFamily: classicFont,
+                fontFamily: font,
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
                 color: scheme.onSurface,

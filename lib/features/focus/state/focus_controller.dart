@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:streak/core/database/local_store.dart';
@@ -99,6 +100,7 @@ class FocusController extends ChangeNotifier {
   Timer? _ticker;
   List<FocusSession>? _view;
   Map<String, int>? _perDay;
+  int _perDayCutoff = 0;
   int _revision = 0;
 
   int get revision => _revision;
@@ -281,6 +283,17 @@ class FocusController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void switchHabit(String habitId) {
+    if (!_open || !_isBreak || habitId == _habitId) return;
+    _habitId = habitId;
+    _todoId = '';
+    _label = '';
+    _tasks.clear();
+    _persist();
+    _sync();
+    notifyListeners();
+  }
+
   void pause({DateTime? at}) {
     unawaited(FocusAudio.stopAlert());
     if (_since == null) return;
@@ -329,14 +342,15 @@ class FocusController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addMinute() {
+  void addMinute({DateTime? at}) {
     if (!_open || isFlow) return;
     _awaiting = false;
     _switchIn = 0;
     unawaited(FocusAudio.stopAlert());
-    if (reachedTarget) {
+    final now = at ?? DateTime.now();
+    if (elapsedAt(now) >= targetSeconds) {
       _accumulated = targetSeconds;
-      if (isRunning) _since = DateTime.now();
+      if (isRunning) _since = now;
     }
     _targetMinutes++;
     _celebrated = false;
@@ -356,7 +370,7 @@ class FocusController extends ChangeNotifier {
     _accumulated = isFlow ? raw : raw.clamp(0, targetSeconds);
     if (_since != null) _since = at;
     _focusMinutes = minutes;
-    _targetMinutes = minutes;
+    _targetMinutes = minutes <= 0 ? minutes : max(minutes, (_accumulated / 60).ceil());
     _breakMinutes = minutes <= 0 ? 0 : breakMinutes;
     _celebrated = false;
     if (isRunning) _startTicker();
@@ -407,11 +421,12 @@ class FocusController extends ChangeNotifier {
           at: action.at,
         );
       case FocusAction.minute:
-        addMinute();
+        addMinute(at: action.at);
       case FocusAction.skip:
         skipBreak(at: action.at);
       case FocusAction.next:
         continueNow(at: action.at);
+        await _savingRound;
     }
     return null;
   }
@@ -426,7 +441,8 @@ class FocusController extends ChangeNotifier {
     final label = _label;
     final target = _focusMinutes;
     final finished = !isFlow && _since != null && elapsedAt(endedAt) >= targetSeconds;
-    final span = _isBreak ? 0 : _spanTo(finished ? _phaseEnd : endedAt);
+    final reachedAt = finished ? _phaseEnd : endedAt;
+    final span = _isBreak ? 0 : _spanTo(reachedAt);
     final pauses = _pauses;
     _stopTicker();
     _awaiting = false;
@@ -462,7 +478,7 @@ class FocusController extends ChangeNotifier {
       targetMinutes: target,
       seconds: seconds,
       completed: completed,
-      startedAt: endedAt.subtract(Duration(seconds: seconds)),
+      startedAt: reachedAt.subtract(Duration(seconds: seconds)),
       label: label,
       span: span,
       pauses: pauses,
@@ -471,6 +487,8 @@ class FocusController extends ChangeNotifier {
     notifyListeners();
     return session;
   }
+
+  Future<void> _savingRound = Future.value();
 
   Future<void> _saveRound(FocusSession session) async {
     await _keep(session);
@@ -484,7 +502,7 @@ class FocusController extends ChangeNotifier {
       final seconds = elapsedAt(endedAt);
       if (seconds >= 30) {
         unawaited(
-          _saveRound(
+          _savingRound = _saveRound(
             FocusSession(
               id: const Uuid().v4(),
               habitId: _habitId,
@@ -555,7 +573,11 @@ class FocusController extends ChangeNotifier {
         if (!isMobile) unawaited(_announceEnd(breakEnded: _isBreak));
         final always = isPomodoro && LocalStore.setting('focusHold', false);
         final hold = always || (isPomodoro && _isBreak && !_autoNext);
-        if (DateTime.now().difference(_phaseEnd).inSeconds < 60) {
+        final late = DateTime.now().difference(_phaseEnd).inSeconds;
+        if (late < 45 && LocalStore.setting('focusVibrate', false)) {
+          unawaited(FocusService.vibrate());
+        }
+        if (late < 60) {
           unawaited(
             FocusAudio.alert(
               LocalStore.setting('focusAlert', ''),
@@ -636,6 +658,10 @@ class FocusController extends ChangeNotifier {
     _pushed = _pushed.then((_) => _push());
   }
 
+  void refreshAlert() {
+    if (_open) _sync();
+  }
+
   Future<void> _push() async {
     unawaited(_syncEndAlarm());
     try {
@@ -702,6 +728,7 @@ class FocusController extends ChangeNotifier {
         endTitle: endTitle,
         endBody: endBody,
         hold: always || (isPomodoro && _isBreak && !_autoNext),
+        vibrate: LocalStore.setting('focusVibrate', false),
         upcoming: isPomodoro ? _upcoming(strings, always: always) : const [],
       );
     } catch (e) {
@@ -779,13 +806,11 @@ class FocusController extends ChangeNotifier {
       .where((s) => s.habitId == habitId)
       .fold(0, (sum, session) => sum + session.seconds);
 
-  int secondsForDay(DateTime day) => _sessions
-      .where((s) => s.startedAt.dayKey == day.dayKey)
-      .fold(0, (sum, session) => sum + session.seconds);
+  int secondsForDay(DateTime day) => _secondsPerDay['*|${day.dayKey}'] ?? 0;
 
   int secondsForHabitSince(String habitId, DateTime from) => _sessions
       .where((s) =>
-          s.habitId == habitId && !s.startedAt.atMidnight.isBefore(from))
+          s.habitId == habitId && !s.countedOn.atMidnight.isBefore(from))
       .fold(0, (sum, session) => sum + session.seconds);
 
   List<FocusSession> sessionsForHabitOnDay(String habitId, DateTime day) =>
@@ -793,13 +818,19 @@ class FocusController extends ChangeNotifier {
           .where((s) => s.habitId == habitId && s.countedOn.dayKey == day.dayKey)
           .toList();
 
-  Map<String, int> get _secondsPerDay => _perDay ??= _sumPerDay();
+  Map<String, int> get _secondsPerDay {
+    if (_perDayCutoff != AppClock.cutoffHour) _perDay = null;
+    _perDayCutoff = AppClock.cutoffHour;
+    return _perDay ??= _sumPerDay();
+  }
 
   Map<String, int> _sumPerDay() {
     final sums = <String, int>{};
     for (final session in _sessions) {
-      final key = '${session.habitId}|${session.countedOn.dayKey}';
-      sums[key] = (sums[key] ?? 0) + session.seconds;
+      final day = session.countedOn.dayKey;
+      for (final key in ['${session.habitId}|$day', '*|$day']) {
+        sums[key] = (sums[key] ?? 0) + session.seconds;
+      }
     }
     return sums;
   }

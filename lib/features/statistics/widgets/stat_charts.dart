@@ -86,7 +86,12 @@ class ValueBars extends StatelessWidget {
     final goal = this.goal;
     final maxV = values.isEmpty ? 0.0 : values.reduce((a, b) => a > b ? a : b);
     final ceiling = goal == null || goal < maxV ? maxV : goal;
-    final scale = axisScale(ceiling, lines: 3, headroom: 0.12);
+    final scale = axisScale(
+      ceiling,
+      lines: 3,
+      headroom: 0.12,
+      whole: axisFormat == null && values.every((v) => v == v.roundToDouble()),
+    );
     final maxY = scale.maxY;
 
     return SizedBox(
@@ -223,10 +228,16 @@ class HabitRanking extends StatefulWidget {
 
 class _HabitRankingState extends State<HabitRanking>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..forward();
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
+  }
 
   @override
   void dispose() {
@@ -268,6 +279,7 @@ class _HabitRankingState extends State<HabitRanking>
                     ),
                   ),
                 ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, box) => AnimatedBuilder(
@@ -294,7 +306,8 @@ class _HabitRankingState extends State<HabitRanking>
                 const SizedBox(width: 10),
                 SizedBox(
                   width: format == null ? 34 : 58,
-                  child: Align(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
                     child: format == null
                         ? AnimatedStatNumber(

@@ -8,6 +8,7 @@ import 'package:streak/features/todos/data/todo_tag.dart';
 import 'package:streak/features/todos/pages/todos_page.dart';
 import 'package:streak/features/todos/widgets/todo_tag_sheet.dart';
 import 'package:streak/features/todos/widgets/todo_tile.dart';
+import 'package:streak/features/todos/widgets/todos_page_parts.dart';
 
 import 'support/app_harness.dart';
 
@@ -36,7 +37,7 @@ void main() {
     expect(find.text('OVERDUE'), findsOneWidget);
     expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('SOMEDAY'), findsOneWidget);
-    expect(find.text('Completed (1)'), findsOneWidget);
+    expect(find.text('COMPLETED'), findsOneWidget);
     expect(find.byType(TodoTile), findsNWidgets(3));
   });
 
@@ -47,10 +48,11 @@ void main() {
 
     expect(find.text('Water the plants'), findsNothing);
 
-    await tester.tap(find.text('Completed (1)'));
+    await tester.tap(find.text('COMPLETED'));
     await tester.pumpAndSettle();
 
     expect(find.text('Water the plants'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('checking a to-do moves it down to completed', (tester) async {
@@ -61,7 +63,14 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Mark Buy a lamp as done'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Completed (2)'), findsOneWidget);
+    expect(find.text('COMPLETED'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TodoSectionHeader),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('SOMEDAY'), findsNothing);
     await tester.pump(const Duration(seconds: 1));
     handle.dispose();
@@ -218,12 +227,12 @@ void main() {
     });
     await pumpScreen(tester, const TodosPage());
 
-    await tester.tap(find.byTooltip('Tags'));
+    await tester.tap(find.byTooltip('Change view'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TodoTagChip, 'urgent'), findsOneWidget);
     expect(find.widgetWithText(TodoTagChip, 'later'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Tags'));
+    await tester.tap(find.byTooltip('Change view'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('School'));
     await tester.pumpAndSettle();
@@ -231,5 +240,54 @@ void main() {
     expect(find.widgetWithText(TodoTagChip, 'urgent'), findsOneWidget);
     expect(find.widgetWithText(TodoTagChip, 'later'), findsNothing);
     expect(find.text('Send the invoice'), findsNothing);
+  });
+
+  testWidgets('clearing completed inside a project leaves the others alone',
+      (tester) async {
+    await tester.runAsync(() async {
+      await LocalStore.writeTodoTag(
+        const TodoTag(id: 'p1', name: 'School', color: Color(0xFF7C5CFC),
+            kind: TodoTagKind.project),
+      );
+      for (final (id, project) in const [('a', 'p1'), ('b', '')]) {
+        await LocalStore.writeTodo(
+          testTodo(id: id, text: id, done: true).copyWith(project: project),
+        );
+      }
+    });
+    await pumpScreen(tester, const TodosPage(),
+        settings: {'todoPapers': false});
+
+    await tester.tap(find.textContaining('School'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear completed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(LocalStore.readTodos().map((todo) => todo.id), ['b']);
+  });
+
+  testWidgets('select all takes what is on screen and then lets it go',
+      (tester) async {
+    await seedFour(tester);
+    await pumpScreen(tester, const TodosPage(),
+        settings: {'todoPapers': false});
+
+    await tester.longPress(find.text('Buy a lamp'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(LucideIcons.listChecks));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Select all'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 selected'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Deselect all'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('selected'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
   });
 }

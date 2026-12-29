@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:streak/app/theme/app_theme.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/extensions/inset_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
@@ -33,9 +34,11 @@ class ArchivedHabitsPage extends StatelessWidget {
       confirmLabel: context.l10n.delete,
     );
     if (confirmed != true || !context.mounted) return;
-    context.read<HabitsController>().remove(habit.id);
-    context.read<NotesController>().reload();
-    context.read<FocusController>().reload();
+    final notes = context.read<NotesController>();
+    final focus = context.read<FocusController>();
+    await context.read<HabitsController>().remove(habit.id);
+    notes.reload();
+    focus.reload();
     if (context.mounted) {
       AppSnackbar.success(context, context.l10n.deleted_forever);
     }
@@ -56,7 +59,11 @@ class ArchivedHabitsPage extends StatelessWidget {
               message: context.l10n.archived_empty_sub,
             )
           : ListView.separated(
-              padding: context.pagePadding(16, 12, 16, 28),
+              padding: minimal
+                  ? context.pagePadding(20, 0, 20, 28)
+                  : express
+                  ? context.pagePadding(18, 0, 18, 28)
+                  : context.pagePadding(16, 12, 16, 28),
               itemCount: archived.length,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, index) {
@@ -66,10 +73,19 @@ class ArchivedHabitsPage extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: express
                         ? expressSurface(context)
-                        : context.colors.surfaceContainerHighest
-                              .withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(express ? 24 : 12),
-                    border: express ? expressHairline(context) : null,
+                        : minimal
+                        ? minimalSurface(context)
+                        : Theme.of(context).cardTheme.color,
+                    borderRadius: BorderRadius.circular(24),
+                    border: express
+                        ? expressHairline(context)
+                        : minimal
+                        ? null
+                        : Border.fromBorderSide(
+                            AppTheme.cardEdge(
+                              Theme.of(context).brightness == Brightness.dark,
+                            ),
+                          ),
                   ),
                   child: Row(
                     children: [
@@ -168,10 +184,12 @@ class ArchivedHabitsPage extends StatelessWidget {
           ? expressBar()
           : AppBar(
               toolbarHeight: minimal ? 52 : null,
-              leading: IconButton(
-                icon: const Icon(LucideIcons.chevronLeft),
-                onPressed: () => AppNavigator.pop(),
-              ),
+              leading: minimal
+                  ? IconButton(
+                      icon: const Icon(LucideIcons.chevronLeft),
+                      onPressed: () => AppNavigator.pop(),
+                    )
+                  : BackButton(onPressed: () => AppNavigator.pop()),
               title: minimal ? null : Text(context.l10n.archived_habits),
             ),
       body: express

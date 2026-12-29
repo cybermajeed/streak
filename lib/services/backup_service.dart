@@ -25,6 +25,7 @@ const _kBackupVersion = 2;
 const _kAutoBackupKeep = 5;
 const _kAutoArchiveKeep = 3;
 const _kSafetyKeep = 3;
+const _kFolderWait = Duration(seconds: 20);
 
 class BackupData {
   const BackupData({
@@ -92,7 +93,7 @@ class BackupService {
     return {
       'app': 'streak',
       'version': _kBackupVersion,
-      'exportedAt': DateTime.now().toIso8601String(),
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'device': LocalStore.deviceId,
       'changes': LocalStore.changes,
       'deleted': LocalStore.deleted,
@@ -120,7 +121,7 @@ class BackupService {
   static Map<String, Object?> _habitPayload(Habit habit) => {
         'app': 'streak',
         'version': _kBackupVersion,
-        'exportedAt': DateTime.now().toIso8601String(),
+        'exportedAt': DateTime.now().toUtc().toIso8601String(),
         'habits': [habit.toMap()],
         'categories': LocalStore.readCategories()
             .where((c) => c.id == habit.category || c.name == habit.category)
@@ -192,6 +193,24 @@ class BackupService {
     return path;
   }
 
+  static Future<bool> runAutoIfDue() async {
+    final every = LocalStore.setting('autoBackup', 0);
+    if (every == 0) return false;
+    final last = DateTime.tryParse(LocalStore.setting('autoBackupAt', ''));
+    final due = last?.add(Duration(days: every == 1 ? 1 : 7));
+    if (due != null && DateTime.now().isBefore(due)) return false;
+    final path = await runAuto(
+      folder: LocalStore.setting('autoBackupFolder', ''),
+      readable: LocalStore.setting('readableCopy', true),
+    );
+    if (path == null) return false;
+    await LocalStore.writeSetting(
+      'autoBackupAt',
+      DateTime.now().toIso8601String(),
+    );
+    return true;
+  }
+
   static Future<String?> runAuto({
     String folder = '',
     bool readable = true,
@@ -203,7 +222,9 @@ class BackupService {
     final dir = folder.isEmpty ? await defaultBackupDir() : Directory(folder);
     if (dir == null) return null;
     try {
-      if (!dir.existsSync()) await dir.create(recursive: true);
+      if (!await dir.exists().timeout(_kFolderWait)) {
+        await dir.create(recursive: true);
+      }
     } catch (_) {
       return null;
     }

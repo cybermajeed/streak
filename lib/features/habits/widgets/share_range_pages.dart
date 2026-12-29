@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/i18n/date_labels.dart';
+import 'package:streak/features/habits/widgets/day_marks.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/core/icons/habit_glyph.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
@@ -72,6 +73,7 @@ class SharePanelHeader extends StatelessWidget {
 
 Color shareDayFill(Habit habit, DateTime date, Color accent) {
   if (date.isAfter(AppClock.now())) return Colors.transparent;
+  if (dayMarkOf(habit, date) case final mark?) return mark.fill.withValues(alpha: 0.8);
   if (habit.isNeutralOn(date)) return const Color(0xFF3F6CA8);
   if (habit.isRelapseOn(date)) return const Color(0xFF9E3B3B);
   return habit.isCompletedOn(date) ? accent : Colors.transparent;
@@ -129,7 +131,7 @@ class ShareMonthPage extends StatelessWidget {
                         children: [
                           for (var d = 0; d < 7; d++)
                             Builder(builder: (_) {
-                              final date = first.add(Duration(days: w * 7 + d));
+                              final date = first.addDays(w * 7 + d);
                               final inMonth = date.month == month.month &&
                                   date.year == month.year;
                               final fill = inMonth
@@ -203,9 +205,9 @@ class ShareWeekPage extends StatelessWidget {
       weekStart,
     );
     final start = AppClock.now()
-        .add(Duration(days: 7 * offset))
+        .addDays(7 * offset)
         .startOfWeek(weekStart);
-    final end = start.add(const Duration(days: 6));
+    final end = start.addDays(6);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +246,7 @@ class ShareWeekPage extends StatelessWidget {
                           ),
                           SizedBox(height: side * 0.24),
                           Builder(builder: (_) {
-                            final date = start.add(Duration(days: i));
+                            final date = start.addDays(i);
                             final fill = shareDayFill(habit, date, accent);
                             final filled = fill != Colors.transparent;
                             return Container(
@@ -304,7 +306,7 @@ class ShareYearPage extends StatelessWidget {
     final weekStart = context.watch<SettingsController>().weekStart;
     final anchor = AppClock.now()
         .startOfWeek(weekStart)
-        .add(Duration(days: 7 * 8 * offset));
+        .addDays(7 * 8 * offset);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,8 +376,8 @@ class ShareYearPage extends StatelessWidget {
                                     bottom: r == 6 ? 0 : gap,
                                   ),
                                   child: Builder(builder: (_) {
-                                    final date = anchor.subtract(
-                                      Duration(days: 7 * (columns - 1 - c) - r),
+                                    final date = anchor.addDays(
+                                      r - 7 * (columns - 1 - c),
                                     );
                                     final fill = shareDayFill(habit, date, accent);
                                     return Container(

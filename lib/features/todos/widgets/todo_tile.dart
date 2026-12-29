@@ -3,15 +3,16 @@ import 'package:streak/core/utils/amount_format.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
+import 'package:streak/core/express/express_surface.dart';
 import 'package:streak/core/widgets/photo_deck.dart';
 import 'package:streak/features/habits/data/category.dart';
+import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/todos/data/todo.dart';
 import 'package:streak/features/todos/data/todo_tag.dart';
 import 'package:streak/features/todos/state/todo_tags_controller.dart';
 import 'package:streak/features/todos/widgets/todo_check.dart';
 import 'package:streak/features/todos/widgets/todo_deal.dart';
 import 'package:streak/features/todos/widgets/todo_labels.dart';
-import 'package:streak/features/todos/widgets/todo_sticker.dart';
 
 class TodoTile extends StatelessWidget {
   const TodoTile({
@@ -37,6 +38,7 @@ class TodoTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = context.colors;
     final muted = context.tokens.muted;
+    final express = context.watch<SettingsController>().isExpressStyle;
     final accent = todoPriorityColor(context, todo.priority);
     final due = todo.due;
     final done = todo.done || checking;
@@ -50,10 +52,14 @@ class TodoTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest
+          color: express
+              ? expressSurface(context).withValues(alpha: todo.done ? 0.6 : 1)
+              : scheme.surfaceContainerHighest
               .withValues(alpha: todo.done ? 0.3 : 0.55),
           borderRadius: corners ?? BorderRadius.circular(18),
-          border: Border.all(color: scheme.onSurface.withValues(alpha: 0.05)),
+          border: express
+              ? expressHairline(context)
+              : Border.all(color: scheme.onSurface.withValues(alpha: 0.05)),
         ),
         child: TodoWrite(child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,6 +131,12 @@ class TodoTile extends StatelessWidget {
                             label: todoDueLabel(context, todo),
                             color: overdue ? context.tokens.danger : muted,
                           ),
+                        if (todoDaysLeft(context, todo) case final left?)
+                          _MetaLabel(
+                            icon: LucideIcons.calendarClock,
+                            label: left,
+                            color: muted,
+                          ),
                         if (todo.estimate != null)
                           _MetaLabel(
                             icon: LucideIcons.hourglass,
@@ -132,10 +144,14 @@ class TodoTile extends StatelessWidget {
                             color: muted,
                           ),
                         if (todo.priority != TodoPriority.none)
-                          TodoSticker(
-                            priority: todo.priority,
-                            turn: TodoSticker.turnFor(todo.id),
-                            scale: 0.9,
+                          _MetaLabel(
+                            icon: switch (todo.priority) {
+                              TodoPriority.low => LucideIcons.coffee,
+                              TodoPriority.medium => LucideIcons.hourglass,
+                              _ => LucideIcons.flame,
+                            },
+                            label: todoPriorityLabels(context)[todo.priority.index],
+                            color: accent,
                           ),
                         if (todo.steps.isNotEmpty)
                           _MetaLabel(
@@ -167,9 +183,13 @@ class TodoTile extends StatelessWidget {
               ),
             ),
             if (todo.pinned)
-              const Padding(
-                padding: EdgeInsetsDirectional.only(start: 8),
-                child: TodoPin(scale: 0.8),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 8, top: 3.5),
+                child: Icon(
+                  LucideIcons.pin,
+                  size: 19,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
           ],
         )),

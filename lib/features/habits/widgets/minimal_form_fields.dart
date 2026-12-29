@@ -7,7 +7,9 @@ import 'package:streak/core/utils/amount_format.dart';
 import 'package:streak/core/icons/habit_glyph.dart';
 import 'package:streak/core/widgets/hold_repeat_button.dart';
 import 'package:streak/core/widgets/number_keypad_dialog.dart';
+import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/data/reminder.dart';
+import 'package:streak/features/habits/widgets/habit_form_kind.dart';
 import 'package:streak/features/habits/widgets/reminder_tile.dart';
 
 Color minimalOutline(BuildContext context) =>
@@ -22,6 +24,7 @@ class CompactCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Padding(padding: EdgeInsets.all(padding), child: child),
     );
   }
@@ -332,13 +335,14 @@ class CompactWeekdays extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = this.accent ?? context.colors.primary;
-    final labels = WeekdayLabels.shortMonFirst(
+    final labels = WeekdayLabels.shortFrom(
       Localizations.localeOf(context).languageCode,
+      Habit.weekStart,
     );
 
     return Row(
       children: List.generate(7, (i) {
-        final day = i + 1;
+        final day = (Habit.weekStart - 1 + i) % 7 + 1;
         final active = selected.contains(day);
         return Expanded(
           child: Padding(
@@ -407,6 +411,9 @@ class CompactReminderRow extends StatelessWidget {
 
   String _daysLabel(BuildContext context) {
     final days = _dayNames(context);
+    if (reminder.afterMiss) {
+      return '$days · ${context.l10n.reminder_after_miss_short}';
+    }
     if (!reminder.isHourly) return days;
     return '$days · ${reminderEveryLabel(context, reminder.everyMinutes)}';
   }
@@ -539,30 +546,6 @@ class CompactNote extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(LucideIcons.info, size: 15, color: color.withValues(alpha: 0.8)),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                color: context.tokens.muted,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      FormInfoRow(icon: LucideIcons.info, color: color, text: text);
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -28,7 +29,9 @@ import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/core/widgets/celebration_overlay.dart';
 import 'package:streak/features/focus/widgets/focus_backgrounds.dart';
 import 'package:streak/features/focus/widgets/focus_end_dialog.dart';
+import 'package:streak/features/focus/widgets/focus_habit_card.dart';
 import 'package:streak/features/focus/widgets/focus_insights.dart';
+import 'package:streak/features/focus/widgets/focus_next_sheet.dart';
 import 'package:streak/features/focus/widgets/focus_retime_sheet.dart';
 import 'package:streak/features/focus/widgets/focus_task_lists.dart';
 import 'package:streak/features/focus/widgets/focus_video_scene.dart';
@@ -66,7 +69,10 @@ class FocusPage extends StatefulWidget implements FullWidthPage {
   State<FocusPage> createState() => _FocusPageState();
 }
 
-class _FocusPageState extends State<FocusPage> {
+class _FocusPageState extends State<FocusPage> with ShortcutHost {
+  @override
+  Map<AppShortcut, VoidCallback> get shortcuts => {AppShortcut.toggle: _toggleRunning};
+
   bool _leaving = false;
   final _confetti = ValueNotifier(0);
   late final FocusController _focus = context.read<FocusController>();
@@ -74,6 +80,7 @@ class _FocusPageState extends State<FocusPage> {
   Timer? _lead;
   int _leadValue = 0;
   bool _immersive = false;
+  bool _turned = false;
   bool _big = false;
   bool _tip = false;
   Timer? _tipTimer;
@@ -86,7 +93,7 @@ class _FocusPageState extends State<FocusPage> {
     if (context.read<SettingsController>().focusKeepAwake) {
       WakelockPlus.enable();
     }
-    if ((Platform.isWindows || Platform.isLinux) &&
+    if (!isMobile &&
         context.read<SettingsController>().focusFullscreen) {
       _immersive = true;
       DesktopWindow.setFullscreen(true);
@@ -158,6 +165,7 @@ class _FocusPageState extends State<FocusPage> {
   @override
   void dispose() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (_turned) SystemChrome.setPreferredOrientations(const []);
     if (_immersive) DesktopWindow.setFullscreen(false);
     WakelockPlus.disable();
     _lead?.cancel();
@@ -178,7 +186,10 @@ class _FocusPageState extends State<FocusPage> {
       );
       if (confirmed != true || !mounted) return;
     }
-    _runLead(_focus.reset);
+    _runLead(() {
+      _focus.reset();
+      if (!_focus.isRunning) _focus.resume();
+    });
   }
 
   void _toggleRunning() {
@@ -222,6 +233,19 @@ class _FocusPageState extends State<FocusPage> {
     return (box.maxWidth * 0.66).clamp(160.0, 320.0);
   }
 
+  void _rotate() {
+    _turned = true;
+    final upright = MediaQuery.orientationOf(context) == Orientation.portrait;
+    SystemChrome.setPreferredOrientations(
+      upright
+          ? const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]
+          : const [DeviceOrientation.portraitUp],
+    );
+  }
+
   void _toggleImmersive() {
     setState(() => _immersive = !_immersive);
     DesktopWindow.setFullscreen(_immersive);
@@ -241,7 +265,7 @@ class _FocusPageState extends State<FocusPage> {
     if (focus.isPomodoro && focus.isBreak) {
       setState(() => _leaving = true);
       await focus.stop(completed: true);
-      if (mounted) AppNavigator.pop();
+      if (mounted) AppNavigator.close(context);
       return;
     }
     final habits = context.read<HabitsController>();
@@ -250,7 +274,7 @@ class _FocusPageState extends State<FocusPage> {
     final reached = focus.reachedTarget || focus.isFlow;
     final checked =
         habit?.completions[AppClock.now().dayKey]?.steps ?? const <String>{};
-    final pending = habit == null
+    final pending = habit == null || habit.kind != HabitKind.positive
         ? focus.pendingTasks
         : habit.substeps.where((step) => !checked.contains(step.id)).length;
     final draft = focus.draft;
@@ -272,6 +296,7 @@ class _FocusPageState extends State<FocusPage> {
         context.l10n.focus_end_drop,
     ];
 
+    final before = habit?.isCompletedOn(AppClock.now()) ?? true;
     final result = await showDialog<String>(
       context: context,
       builder: (dialog) => FocusEndDialog(
@@ -293,24 +318,53 @@ class _FocusPageState extends State<FocusPage> {
     if (!mounted) return;
 
     final target = habitId.isEmpty ? null : habits.byId(habitId);
-    final today = AppClock.now();
+    final today = session?.countedOn ?? AppClock.now();
     if (target != null && target.isTimeAmount) {
       if (session != null) await countFocusTime(habits, focus, session);
     } else if (completed &&
         target != null &&
         target.kind == HabitKind.positive &&
         !target.isCompletedOn(today)) {
-      habits.toggle(target.id, today, fromFocus: true);
+      await habits.toggle(target.id, today, fromFocus: true);
     }
     if (!mounted) return;
 
-    if (session != null) {
+    final reachedNow = !before && (habits.byId(habitId)?.isCompletedOn(today) ?? false);
+    final offered = target != null && reachedNow && await offerNextFocus(target, today);
+    if (!mounted) return;
+
+    final todos = context.read<TodosController>();
+    if (result == 'done' && !(todos.byId(todoId)?.done ?? true)) {
+      await todos.toggle(todoId, fromFocus: true);
+      if (!mounted) return;
+    }
+    final todo = todos.byId(todoId);
+    if (session != null && completed && todo != null && !todo.done) {
+      AppSnackbar.action(
+        context,
+        '${context.l10n.focus_saved(formatHoursShort(session.seconds))} · ${todo.title}',
+        label: context.l10n.todo_mark_done,
+        duration: const Duration(seconds: 8),
+        onPressed: () => todos.toggle(todoId),
+      );
+    } else if (session != null && !offered) {
       AppSnackbar.success(
         context,
         context.l10n.focus_saved(formatHoursShort(session.seconds)),
       );
     }
-    AppNavigator.pop();
+    AppNavigator.close(context);
+  }
+
+  Future<void> _switchHabit(HabitsController habits) async {
+    final id = await showFocusHabitPicker(
+      context,
+      habits: focusOrder(habits.habits),
+      selectedId: _focus.habitId,
+    );
+    if (id == null || !mounted) return;
+    _focus.switchHabit(id);
+    setState(() {});
   }
 
   @override
@@ -336,7 +390,11 @@ class _FocusPageState extends State<FocusPage> {
     if (!active && !_leaving && _leadValue == 0) {
       _leaving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) AppNavigator.pop();
+        if (!mounted) return;
+        final route = ModalRoute.of(this.context);
+        if (route == null || !route.isActive) return;
+        Navigator.of(this.context).popUntil((other) => other == route);
+        AppNavigator.pop();
       });
     }
 
@@ -382,7 +440,7 @@ class _FocusPageState extends State<FocusPage> {
                     : isMobile
                     ? 156.0
                     : 232.0;
-                final tasks = habit == null
+                final tasks = habit == null || habit.kind != HabitKind.positive
                     ? FocusFreeTaskList(focus: focus, maxHeight: listHeight)
                     : FocusTaskList(habit: habit, maxHeight: listHeight);
 
@@ -391,10 +449,14 @@ class _FocusPageState extends State<FocusPage> {
                   builder: (context, _) => _TopBar(
                     immersive: _immersive,
                     onImmersive: _toggleImmersive,
+                    onRotate: _rotate,
                     onBig: _openSimple,
                     onTarget: leading || !focus.isActive || focus.isBreak
                         ? null
                         : () => showFocusRetimeSheet(context),
+                    onHabit: leading || !focus.isActive || !focus.isBreak
+                        ? null
+                        : () => _switchHabit(habits),
                     title: title,
                     target: (leading ? leadMinutes : focus.targetMinutes) <= 0
                         ? context.l10n.focus_flowtime
@@ -451,7 +513,7 @@ class _FocusPageState extends State<FocusPage> {
                     onReset: _restart,
                     awaiting: focus.isAwaiting || focus.switchIn > 0,
                     finished: focus.isFinished,
-                    onSkip: focus.isBreak ? focus.skipBreak : null,
+                    onSkip: focus.isBreak && !focus.isAwaiting && focus.switchIn == 0 ? focus.skipBreak : null,
                     onAddMinute: focus.isFlow ? null : focus.addMinute,
                     onToggle: _toggleRunning,
                     onStop: _confirmStop,
@@ -467,9 +529,15 @@ class _FocusPageState extends State<FocusPage> {
                           duration: const Duration(milliseconds: 400),
                           child: _tip
                               ? const _ZenTip()
-                              : _ZenLabel(
-                                  text: title,
-                                  color: habit?.color.shownIn(context) ?? context.colors.primary,
+                              : AnimatedBuilder(
+                                  animation: focus,
+                                  builder: (context, _) => _ZenLabel(
+                                    text: title,
+                                    color: habit?.color.shownIn(context) ?? context.colors.primary,
+                                    onTap: leading || !focus.isActive || !focus.isBreak
+                                        ? null
+                                        : () => _switchHabit(habits),
+                                  ),
                                 ),
                         ),
                       ),
@@ -491,7 +559,7 @@ class _FocusPageState extends State<FocusPage> {
                       awaiting: focus.isAwaiting || focus.switchIn > 0,
                       finished: focus.isFinished,
                       onToggle: _toggleRunning,
-                      onSkip: focus.isBreak ? focus.skipBreak : null,
+                      onSkip: focus.isBreak && !focus.isAwaiting && focus.switchIn == 0 ? focus.skipBreak : null,
                       onAddMinute: focus.isFlow ? null : focus.addMinute,
                       onStop: _confirmStop,
                     ),
@@ -626,16 +694,20 @@ class _TopBar extends StatelessWidget {
     required this.target,
     required this.immersive,
     required this.onImmersive,
+    required this.onRotate,
     required this.onBig,
     this.onTarget,
+    this.onHabit,
   });
 
   final String title;
   final String target;
   final bool immersive;
   final VoidCallback onImmersive;
+  final VoidCallback onRotate;
   final VoidCallback onBig;
   final VoidCallback? onTarget;
+  final VoidCallback? onHabit;
 
   Future<void> _pickStyle(BuildContext context) async {
     final labels = [
@@ -835,7 +907,11 @@ class _TopBar extends StatelessWidget {
                                 child: isFocusVideo(path)
                                     ? const FocusVideoTile()
                                     : File(path).existsSync()
-                                    ? Image.file(File(path), fit: BoxFit.cover)
+                                    ? Image.file(
+                                        File(path),
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 400,
+                                      )
                                     : ColoredBox(
                                         color: sheetContext
                                             .colors.surfaceContainerHighest,
@@ -1003,6 +1079,12 @@ class _TopBar extends StatelessWidget {
                     label: context.l10n.focus_change_timer,
                     onTap: retime,
                   ),
+                if (onHabit case final change?)
+                  (
+                    icon: LucideIcons.arrowLeftRight,
+                    label: context.l10n.focus_change_habit,
+                    onTap: change,
+                  ),
                 (
                   icon: LucideIcons.music,
                   label: context.l10n.focus_sound,
@@ -1018,6 +1100,12 @@ class _TopBar extends StatelessWidget {
                   label: context.l10n.focus_style,
                   onTap: () => _pickStyle(context),
                 ),
+                if (isMobile)
+                  (
+                    icon: LucideIcons.rotateCw,
+                    label: context.l10n.focus_rotate,
+                    onTap: onRotate,
+                  ),
                 if (!isMobile)
                   (
                     icon: immersive ? LucideIcons.minimize2 : LucideIcons.maximize2,
@@ -1180,14 +1268,15 @@ class _Controls extends StatelessWidget {
 }
 
 class _ZenLabel extends StatelessWidget {
-  const _ZenLabel({required this.text, required this.color});
+  const _ZenLabel({required this.text, required this.color, this.onTap});
 
   final String text;
   final Color color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final label = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
@@ -1208,7 +1297,24 @@ class _ZenLabel extends StatelessWidget {
             ),
           ),
         ),
+        if (onTap != null) ...[
+          const SizedBox(width: 4),
+          Icon(
+            LucideIcons.chevronDown,
+            size: 16,
+            color: Colors.white.withValues(alpha: 0.5),
+          ),
+        ],
       ],
+    );
+    if (onTap == null) return label;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: label,
+      ),
     );
   }
 }

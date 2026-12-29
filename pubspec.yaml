@@ -3,7 +3,7 @@ description: "Streak: a minimal habit tracker that helps you build lasting strea
 
 publish_to: 'none'
 
-version: 3.1.0+19
+version: 3.2.0+20
 
 environment:
   sdk: ^3.9.2
@@ -72,9 +72,9 @@ flutter:
   assets:
     - assets/profile_default.jpg
     - assets/icon.png
+    - assets/support-cat.png
     - assets/sounds/
     - assets/backgrounds/
-    - assets/island/
   shaders:
     - assets/shaders/edge_fade.frag
 

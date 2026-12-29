@@ -424,7 +424,8 @@ class MinimalRow extends StatelessWidget {
               ],
             ),
           ),
-          if (value != null)
+          if (value != null) ...[
+            const SizedBox(width: 12),
             MinimalSwap(
               alignment: Alignment.centerRight,
               child: Text(
@@ -436,6 +437,7 @@ class MinimalRow extends StatelessWidget {
                 ),
               ),
             ),
+          ],
           if (trailing != null) ...[const SizedBox(width: 10), trailing!],
           if (onTap != null)
             Padding(
@@ -607,10 +609,10 @@ class MinimalSegmented extends StatelessWidget {
       height: 32,
       child: Stack(
         children: [
-          AnimatedPositioned(
+          AnimatedPositionedDirectional(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
-            left: cell * index,
+            start: cell * index,
             width: cell,
             top: 0,
             bottom: 0,

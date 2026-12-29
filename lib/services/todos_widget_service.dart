@@ -55,7 +55,11 @@ class TodosWidgetService {
     ].take(_maxTodos).toList()
       ..addAll(
         sortCompleted(todos)
-            .where((todo) => todo.doneAt?.atMidnight == today)
+            .where((todo) =>
+                todo.doneAt
+                    ?.subtract(Duration(hours: AppClock.cutoffHour))
+                    .atMidnight ==
+                today)
             .take(_maxDone),
       );
 
@@ -69,6 +73,7 @@ class TodosWidgetService {
             'day': todo.due?.epochDay ?? -1,
             'priority': todo.priority.index,
             if (todo.done) 'done': true,
+            if (todo.blocksManualCheck) 'focusOnly': true,
             if (todo.minutes != null) 'minutes': todo.minutes,
           },
       ],

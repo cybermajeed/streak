@@ -35,11 +35,13 @@ class TrendChart extends StatelessWidget {
     this.goal,
     this.format,
     this.axisFormat,
+    this.dates,
   });
 
   final List<double> values;
   final Color color;
   final DateTime startDate;
+  final List<DateTime>? dates;
   final String suffix;
   final double height;
   final double? goal;
@@ -48,13 +50,20 @@ class TrendChart extends StatelessWidget {
 
   final bool stepped;
 
+  DateTime _dateAt(int index) =>
+      dates?[index] ?? startDate.addDays(index);
+
   @override
   Widget build(BuildContext context) {
     if (values.isEmpty) return SizedBox(height: height);
     final goal = this.goal;
     final maxValue = values.reduce((a, b) => a > b ? a : b);
     final ceiling = goal == null || goal < maxValue ? maxValue : goal;
-    final scale = axisScale(ceiling, lines: 3);
+    final scale = axisScale(
+      ceiling,
+      lines: 3,
+      whole: this.format == null && axisFormat == null,
+    );
     final maxY = scale.maxY;
     final format = DateFormat.MMMd(Localizations.localeOf(context).toString());
     final average = values.reduce((a, b) => a + b) / values.length;
@@ -109,7 +118,7 @@ class TrendChart extends StatelessWidget {
                     for (final spot in spots)
                       LineTooltipItem(
                         '${label(spot.y)}\n'
-                        '${format.format(startDate.add(Duration(days: spot.x.toInt())))}',
+                        '${format.format(_dateAt(spot.x.toInt()))}',
                         _Chrome.tooltipText(context),
                       ),
                   ],
@@ -189,9 +198,9 @@ class TrendChart extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(format.format(startDate), style: statLabel(context)),
+            Text(format.format(_dateAt(0)), style: statLabel(context)),
             Text(
-              format.format(startDate.add(Duration(days: values.length - 1))),
+              format.format(_dateAt(values.length - 1)),
               style: statLabel(context),
             ),
           ],
@@ -216,7 +225,7 @@ class HourArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxValue = values.isEmpty ? 0 : values.reduce((a, b) => a > b ? a : b);
-    final scale = axisScale(maxValue.toDouble(), lines: 2);
+    final scale = axisScale(maxValue.toDouble(), lines: 2, whole: true);
     final maxY = scale.maxY;
     var peak = 0;
     for (var i = 1; i < values.length; i++) {
@@ -353,7 +362,12 @@ class MonthlyLine extends StatelessWidget {
     final last = year >= now.year ? now.month - 1 : 11;
     final shown = values.take(last + 1).toList();
     final maxValue = shown.fold(0, math.max);
-    final scale = axisScale(maxValue.toDouble(), lines: 3, headroom: 0.45);
+    final scale = axisScale(
+      maxValue.toDouble(),
+      lines: 3,
+      headroom: 0.45,
+      whole: true,
+    );
     final step = scale.step;
     final maxY = scale.maxY;
     final average = shown.isEmpty
@@ -371,7 +385,7 @@ class MonthlyLine extends StatelessWidget {
         curve: Curves.easeOutCubic,
         LineChartData(
           minX: 0,
-          maxX: 11,
+          maxX: 11.35,
           minY: 0,
           maxY: maxY,
           gridData: axisGrid(context, step, top: scale.top),
@@ -392,7 +406,9 @@ class MonthlyLine extends StatelessWidget {
                 reservedSize: 26,
                 getTitlesWidget: (value, _) {
                   final index = value.round();
-                  if (index < 0 || index > 11) return const SizedBox.shrink();
+                  if (index < 0 || index > 11 || value != index) {
+                    return const SizedBox.shrink();
+                  }
                   final peak = maxValue > 0 && index == best;
                   return Padding(
                     padding: const EdgeInsets.only(top: 9),

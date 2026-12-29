@@ -35,6 +35,7 @@ void main() {
     final notePhoto = await _image('journey', 'note.jpg');
 
     final scene = await _image('focus', 'scene.jpg');
+    final framed = await _image('covers', 'framed.jpg');
 
     await LocalStore.writeHabit(
       testHabit(id: 'a', name: 'Read')
@@ -46,11 +47,14 @@ void main() {
     );
 
     await LocalStore.writeSetting('focusImages', [scene]);
+    await LocalStore.writeSetting('roomPlaced', [
+      {'uid': 'p1', 'id': 'photo_small', 'photo': framed},
+    ]);
 
     final freed = await CoverStorage.sweep(ImageCleanupService.inUse());
 
     expect(freed, 0);
-    for (final path in [cover, book, notePhoto, scene]) {
+    for (final path in [cover, book, notePhoto, todoPhoto, scene]) {
       expect(File(path).existsSync(), isTrue, reason: path);
     }
   });
@@ -168,5 +172,21 @@ void main() {
     expect(File(cover).existsSync(), isFalse);
     expect(File(photo).existsSync(), isFalse);
     expect(File(other).existsSync(), isTrue);
+  });
+
+  test('a data folder that changed place keeps its images', () async {
+    final cover = await _image('covers', 'cover.jpg');
+    await LocalStore.writeHabit(
+      testHabit(id: 'a', name: 'Read').copyWith(
+        coverPath: cover.replaceFirst((await appDataDir()).path, '/media/usb/Streak'),
+      ),
+    );
+    await LocalStore.writeSetting('dataHome', '/media/usb/Streak');
+
+    await coldStart();
+    await CoverStorage.sweep(ImageCleanupService.inUse());
+
+    expect(LocalStore.habit('a')!.coverPath, cover);
+    expect(File(cover).existsSync(), isTrue);
   });
 }

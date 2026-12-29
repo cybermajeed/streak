@@ -1,8 +1,8 @@
 import 'package:provider/provider.dart';
-import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/features/focus/data/focus_session.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
+import 'package:streak/features/focus/widgets/focus_next_sheet.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
 import 'package:streak/features/todos/state/todos_controller.dart';
@@ -25,16 +25,22 @@ Future<void> applyFocusAction(FocusAction action) async {
 
   final habit = habits.byId(habitId);
   if (habit == null) return;
+  final today = session.countedOn;
 
   if (habit.isTimeAmount) {
+    final before = habit.isCompletedOn(today);
     await countFocusTime(habits, focus, session);
+    final after = habits.byId(habitId);
+    if (!before && after != null && after.isCompletedOn(today)) {
+      await offerNextFocus(after, today);
+    }
     return;
   }
 
-  final today = AppClock.now();
   if (!session.completed || habit.kind != HabitKind.positive) return;
   if (habit.isCompletedOn(today)) return;
-  habits.toggle(habit.id, today, fromFocus: true);
+  await habits.toggle(habit.id, today, fromFocus: true);
+  await offerNextFocus(habit, today);
 }
 
 Future<void> creditFocusTodo(
@@ -44,7 +50,7 @@ Future<void> creditFocusTodo(
 ) async {
   if (todoId.isEmpty || session == null || !session.completed) return;
   final todo = todos.byId(todoId);
-  if (todo == null || todo.done) return;
+  if (todo == null || todo.done || !todo.focusOnly) return;
   await todos.toggle(todoId, fromFocus: true);
 }
 
@@ -57,7 +63,7 @@ Future<void> creditFocusRound(
   final habit = habits.byId(session.habitId);
   if (habit == null) return;
   if (habit.isTimeAmount) return countFocusTime(habits, focus, session);
-  final day = on ?? AppClock.now();
+  final day = on ?? session.countedOn;
   if (!session.completed || habit.kind != HabitKind.positive) return;
   if (habit.isCompletedOn(day)) return;
   await habits.toggle(habit.id, day, fromFocus: true);

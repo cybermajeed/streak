@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:streak/core/utils/app_dirs.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
@@ -21,7 +23,7 @@ import 'package:streak/features/habits/widgets/express_form_kit.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/habits/widgets/note_widgets.dart';
 
-const _kMaxLength = 500;
+const _kMaxLength = 5000;
 
 class NoteEditorPage extends StatefulWidget {
   const NoteEditorPage({
@@ -41,7 +43,15 @@ class NoteEditorPage extends StatefulWidget {
   State<NoteEditorPage> createState() => _NoteEditorPageState();
 }
 
-class _NoteEditorPageState extends State<NoteEditorPage> {
+class _NoteEditorPageState extends State<NoteEditorPage> with ShortcutHost {
+  @override
+  Map<AppShortcut, VoidCallback> get shortcuts => {
+        AppShortcut.save: _save,
+        AppShortcut.create: () {},
+        AppShortcut.createFolder: () {},
+        AppShortcut.find: () {},
+      };
+
   late final TextEditingController _text =
       TextEditingController(text: widget.note?.text ?? '');
   late NoteType _type = widget.note?.type ?? NoteType.note;
@@ -58,7 +68,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
 
   Future<void> _pickTime() async {
     final picked = await pickTime(context, _time ?? TimeOfDay.now());
-    if (picked != null) setState(() => _time = picked);
+    if (picked != null && mounted) setState(() => _time = picked);
   }
 
   Future<void> _addPhoto({bool fromCamera = false}) async {
@@ -69,7 +79,15 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     if (path != null && mounted) setState(() => _photos.add(path));
   }
 
-  Future<void> _save() async {
+  bool _saving = false;
+
+  void _save() {
+    if (!_canSave || _saving) return;
+    _saving = true;
+    _store().whenComplete(() => _saving = false);
+  }
+
+  Future<void> _store() async {
     final notes = context.read<NotesController>();
     final minutes = _time == null ? null : _time!.hour * 60 + _time!.minute;
     final existing = widget.note;
@@ -93,7 +111,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
         ),
       );
     }
-    AppNavigator.pop();
+    if (mounted) AppNavigator.close(context);
   }
 
   @override
@@ -102,6 +120,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
     final style = context.watch<SettingsController>().appStyle;
     final express = style == 2;
     final minimal = style == 1;
+    final timeInset = _time != null ? 0.5 : 14.0;
     final title = widget.note == null
         ? context.l10n.add_note
         : context.l10n.edit_note;
@@ -115,13 +134,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
           leadingWidth: express ? 68 : null,
           title: express || minimal
               ? null
-              : Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+              : FittedBox(fit: BoxFit.scaleDown, child: Text(title)),
           leading: express
               ? Padding(
                   padding: const EdgeInsets.only(left: 16),
@@ -131,7 +144,9 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                   )),
                 )
               : IconButton(
-                  icon: const Icon(LucideIcons.arrowLeft),
+                  icon: Icon(
+                    minimal ? LucideIcons.chevronLeft : LucideIcons.arrowLeft,
+                  ),
                   onPressed: () => AppNavigator.pop(),
                 ),
           actions: [
@@ -156,7 +171,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
         body: ListView(
           padding: context.pagePadding(
             minimal ? 22 : 16,
-            8,
+            minimal ? 0 : 8,
             minimal ? 22 : 16,
             express ? 120 : 24,
           ),
@@ -235,7 +250,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
               child: GestureDetector(
                 onTap: _pickTime,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+                  padding: EdgeInsets.fromLTRB(16, timeInset, 8, timeInset),
                   decoration: BoxDecoration(
                     color: minimal
                         ? minimalSurface(context)
@@ -322,13 +337,14 @@ class _PhotoStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
+        if (isMobile)
         _AddTile(
           icon: LucideIcons.camera,
           label: context.l10n.note_take_photo,
           accent: accent,
           onTap: onCamera,
         ),
-        const SizedBox(width: 10),
+        if (isMobile) const SizedBox(width: 10),
         _AddTile(
           icon: LucideIcons.image,
           label: context.l10n.note_pick_photo,
@@ -436,7 +452,10 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 2, bottom: 10),
+        padding: EdgeInsets.only(
+          left: context.watch<SettingsController>().isExpressStyle ? 6 : 2,
+          bottom: 10,
+        ),
         child: Text(
           text,
           style: context.watch<SettingsController>().isExpressStyle
@@ -445,6 +464,8 @@ class _Label extends StatelessWidget {
                   weight: 800,
                   color: context.colors.primary,
                 )
+              : context.watch<SettingsController>().isMinimalStyle
+              ? sheetHeadingStyle(context, size: 16)
               : sheetLabelStyle(context),
         ),
       );

@@ -86,6 +86,7 @@ class _MinimalQuantStatsPageState extends State<MinimalQuantStatsPage> {
                           icon: LucideIcons.trophy,
                           label: context.l10n.quant_best_day,
                           value: habit.amountText(totals.best),
+                          caption: unit.isEmpty ? null : unit,
                         ),
                         MinimalTile(
                           icon: LucideIcons.circleCheck,
@@ -111,9 +112,8 @@ class _MinimalQuantStatsPageState extends State<MinimalQuantStatsPage> {
                       ),
                       child: MinimalCard(
                         padding: const EdgeInsets.fromLTRB(10, 18, 10, 10),
-                        child: QuantRangeBars(
+                        child: QuantRangePager(
                           habit: habit,
-                          stats: stats,
                           range: _range,
                         ),
                       ),

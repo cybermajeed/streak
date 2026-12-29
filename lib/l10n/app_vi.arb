@@ -1,0 +1,686 @@
+{
+  "app_tagline": "Theo dõi thói quen",
+  "today": "Hôm nay",
+  "stats": "Chỉ số",
+  "settings": "Cài đặt",
+  "new_label": "Mới",
+  "save": "Lưu",
+  "cancel": "Hủy",
+  "discard_changes": "Hủy bỏ thay đổi?",
+  "discard": "Bỏ",
+  "keep_editing": "Tiếp tục chỉnh sửa",
+  "delete": "Xóa",
+  "good_morning": "Chào buổi sáng",
+  "good_afternoon": "Chào buổi chiều",
+  "good_evening": "Chào buổi tốt",
+  "no_habits_yet": "Chưa có thói quen",
+  "empty_title": "Bắt đầu chuỗi đầu tiên của bạn",
+  "add_habit": "Thêm thói quen",
+  "all": "Tất cả",
+  "onb1_title": "Tạo chuỗi thật",
+  "skip": "Bỏ qua",
+  "next": "Tiếp theo",
+  "onb_free_title": "Miễn phí, mãi mãi",
+  "onb_private_body": "Mọi thứ nằm trong thiết bị của bạn. Không cần tài khoản.",
+  "onb_yours_title": "Dữ liệu của bạn là của bạn",
+  "onb_step": "Bước {step} của {total}",
+  "@onb_step": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statistics": "Thống kê",
+  "done_today": "Hoàn thành hôm nay",
+  "best_streak": "Chuỗi dài nhất",
+  "last_7_days": "7 ngày qua",
+  "last_30_days": "30 ngày qua",
+  "your_habits": "Thói quen của bạn",
+  "stats_empty": "Thêm thói quen để xem thống kê của bạn",
+  "completion_rate": "Tỷ lệ hoàn thành",
+  "theme": "Chủ đề",
+  "system": "Hệ thống",
+  "light": "Sáng",
+  "dark": "Tối",
+  "week_starts_on": "Ngày bắt đầu tuần",
+  "mon": "Thứ 2",
+  "sat": "Thứ 7",
+  "sun": "Chủ nhật",
+  "language": "Ngôn ngữ",
+  "data": "Dữ liệu",
+  "export_backup_sub": "Lưu tất cả các thói quen thành 1 tệp",
+  "auto_backup": "Tự động sao lưu",
+  "auto_backup_sub": "Tắt",
+  "auto_backup_off": "Tắt",
+  "auto_backup_daily": "Mỗi ngày",
+  "auto_backup_weekly": "Mỗi tuần",
+  "todo_delete_body": "Bạn sẽ có vài giây để hoàn tác.",
+  "empty_body": "Tạo thói quen và nhấn vào ngày đó để ghi lại. Từng bước nhỏ, mỗi ngày.",
+  "onb_free_body": "Không quảng cáo, không gói đăng ký, không có tính năng bị khóa.",
+  "auto_backup_folder": "Thư mục",
+  "auto_backup_where": "Khi bạn mở ứng dụng, Streak sẽ lưu một bản sao lưu đầy đủ: một tệp .zip chứa tất cả mọi thứ, bao gồm cả ảnh và nhạc, cùng với một tệp .json. Ứng dụng cũng tạo ra một bản sao có thể đọc được mà bạn có thể mở bằng bất kỳ trình soạn thảo nào. Các bản sao lưu gần đây nhất sẽ được lưu giữ.",
+  "auto_backup_folder_set": "Thư mục đã lưu",
+  "auto_backup_folder_failed": "Không thể viết vào thư mục đó",
+  "auto_backup_run_now": "Sao lưu ngay",
+  "refresh_now": "Làm mới",
+  "data_folder": "Thư mục dữ liệu",
+  "data_folder_documents": "Tài liệu",
+  "data_folder_pick": "Chọn thư mục",
+  "data_folder_inside": "Chọn một thư mục khác với thư mục đang chọn.",
+  "data_folder_taken": "Thư mục đó đã có dữ liệu của Streak trong đó.",
+  "data_folder_denied": "Streak không thể viết vào thư mục đó.",
+  "data_folder_move_title": "Di chuyển dữ liệu của bạn",
+  "data_folder_move_confirm": "Di chuyển và đóng",
+  "color": "Màu",
+  "description": "Mô tả",
+  "name_hint": "Vd. Chạy bộ buổi sáng",
+  "name": "Tên",
+  "new_habit": "Thói quen mới",
+  "edit_habit": "Chỉnh sửa thói quen",
+  "habit_kind": "Loại thói quen",
+  "kind_positive": "Bình thường",
+  "kind_negative": "Tránh",
+  "kind_quantitative": "Số lượng",
+  "currency_custom": "Tùy chọn",
+  "quant_preset_water": "Nước",
+  "scale_1": "Rất tệ",
+  "scale_2": "Tệ",
+  "scale_3": "Ổn",
+  "scale_4": "Tốt",
+  "scale_5": "Rất tốt",
+  "scale_average": "Trung bình",
+  "scale_by_weekday": "Theo ngày trong tuần",
+  "quant_unit_hint": "Đơn vị (ví dụ: ml, trang, lần lặp lại)",
+  "quant_unit_ml": "ml",
+  "quant_unit_pages": "trang",
+  "quant_daily_goal": "Mục tiêu hằng ngày",
+  "quant_average": "Trung bình mỗi ngày",
+  "quant_per_day": "Số lượng mỗi ngày",
+  "quant_best_day": "Ngày tốt nhất",
+  "quant_goal_days": "Đã đạt được mục tiêu",
+  "frequency": "Tần số",
+  "pick_one_day": "Hãy chọn ít nhất một ngày",
+  "focus_label_hint": "Làm toán, đọc, làm việc...",
+  "daily": "Hằng ngày",
+  "weekly": "Hằng tuần",
+  "monthly": "Hằng tháng",
+  "times_per_week": "{n} lần trong tuần",
+  "@times_per_week": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "times_per_month": "{n} lần trong tháng",
+  "@times_per_month": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "freq_per_week_short": "{n}×/tuần",
+  "@freq_per_week_short": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "freq_per_month_short": "{n}×/tháng",
+  "@freq_per_month_short": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "reminders": "Nhắc nhở",
+  "reminders_ready_body": "Streak sẽ nhắc nhở bạn tại đây.",
+  "reminders_ready_title": "Nhắc nhở đang bật",
+  "reminder_sound_default": "Mặc định",
+  "delete_habit": "Xóa thói quen",
+  "share_friends": "Chia sẻ với bạn",
+  "share_friends_sub": "Gửi ứng dụng này cho họ",
+  "share_friends_message": "Tôi đang duy trì các chuỗi ngày liên tiếp của mình nhờ Streak — một ứng dụng theo dõi thói quen nhỏ gọn, miễn phí, hoạt động ngoại tuyến, không yêu cầu tài khoản và không có quảng cáo. Hãy cùng tạo chuỗi ngày của bạn tại đây: https://inlitx.github.io/streak/",
+  "app_lock": "Khóa ứng dụng",
+  "app_lock_sub": "Yêu cầu vân tay hoặc khuôn mặt của bạn để mở ứng dụng Streak",
+  "app_lock_unavailable": "Điện thoại này chưa được thiết lập tính năng nhận dạng sinh trắc học",
+  "app_lock_unlock": "Mở khóa",
+  "app_lock_delay": "Khóa sau",
+  "app_lock_delay_instant": "Ngay lập tức",
+  "app_lock_delay_seconds": "{value} giây",
+  "@app_lock_delay_seconds": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "note_photos": "Hình ảnh",
+  "note_take_photo": "Camera",
+  "note_pick_photo": "Thư viện",
+  "journey": "Hành trình",
+  "journey_empty": "Chưa có ảnh nào",
+  "restore": "Khôi phục",
+  "wipe_data": "Xóa toàn bộ dữ liệu",
+  "wipe_data_warning": "Thao tác này sẽ xóa toàn bộ thói quen, ghi chú, phiên tập trung và cài đặt trên điện thoại này. Bạn không thể khôi phục lại trừ khi có tệp sao lưu để nhập lại sau đó.",
+  "wipe_data_sure": "Thực sự xóa hết mọi thứ chứ?",
+  "wipe_data_sure_body": "Cơ hội cuối cùng đó. Nếu không có bản sao lưu, dữ liệu này sẽ bị mất vĩnh viễn.",
+  "wipe_data_done": "Đã xóa tất cả dữ liệu",
+  "day_start": "Ngày bắt đầu",
+  "day_start_midnight": "Nửa đêm",
+  "wipe_data_confirm": "Xóa tất cả mọi thứ",
+  "share_stats_short": "Chỉ số",
+  "share_photo": "Hình ảnh",
+  "undo": "Hoàn tác",
+  "day_start_hour": "{hour}:00",
+  "@day_start_hour": {
+    "placeholders": {
+      "hour": {
+        "type": "String"
+      }
+    }
+  },
+  "day_marked": "Đã đánh dấu {date}",
+  "@day_marked": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "habit_links_off": "Hãy để các ứng dụng như Tasker, một phím tắt hoặc thẻ NFC ghi nhận thói quen của bạn bằng cách mở một liên kết. Tính năng này sẽ ở trạng thái tắt cho đến khi bạn bật nó lên.",
+  "habit_links_on": "Bất kỳ ứng dụng nào trên điện thoại này cũng có thể mở các liên kết này, phù hợp với mọi thói quen của bạn. Nhấn vào một liên kết để sao chép nó.",
+  "habit_link_done": "Đánh dấu là hoàn thành",
+  "habit_link_add": "Thêm {amount}",
+  "@habit_link_add": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "habit_link_relapse": "Ghi nhận một lần tái phát",
+  "delete_habit_body": "Xóa \"{name}\"? Thao tác này không thể hoàn tác.",
+  "@delete_habit_body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "log_relapse_confirm": "Vâng, ghi lại",
+  "permission_required": "Cần có quyền thông báo",
+  "week": "Tuần",
+  "month": "Tháng",
+  "year": "Năm",
+  "new_reminder": "Nhắc nhở mới",
+  "edit_reminder": "Chỉnh sửa nhắc nhở",
+  "days": "Ngày",
+  "time": "Thời gian",
+  "save_reminder": "Lưu nhắc nhở",
+  "select_one_day": "Hãy chọn ít nhất 1 ngày",
+  "every_day": "Mỗi ngày",
+  "no_days": "Không ngày nào",
+  "repeat_hours": "Lặp lại trong ngày",
+  "repeat_until": "Cho đến khi",
+  "end_of_day": "Cuối ngày",
+  "every_n_hours": "Mỗi {n} giờ",
+  "@every_n_hours": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "every_n_minutes": "Mỗi {n} phút",
+  "@every_n_minutes": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "every_hours_minutes": "Mỗi {h} giờ {m} phút",
+  "@every_hours_minutes": {
+    "placeholders": {
+      "h": {
+        "type": "String"
+      },
+      "m": {
+        "type": "String"
+      }
+    }
+  },
+  "repeat_weekly": "Các ngày cụ thể",
+  "repeat_interval": "Mỗi N ngày",
+  "every_n_days": "Mỗi {n} ngày",
+  "@every_n_days": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sched_unit_days": "Ngày",
+  "sched_unit_weeks": "Tuần",
+  "sched_unit_months": "Tháng",
+  "todo_tags": "Thẻ",
+  "todo_switch_view": "Đổi chế độ xem",
+  "todo_projects": "Dự án",
+  "todo_project": "Dự án",
+  "todo_project_new": "Dự án mới",
+  "todo_project_name": "Tên dự án",
+  "todo_project_edit": "Chỉnh sửa dự án",
+  "todo_project_arrange": "Sắp xếp lại",
+  "todo_project_pick": "Chọn 1 dự án",
+  "todo_project_none": "Không có dự án",
+  "todo_tag": "Thẻ",
+  "todo_tag_new": "Thẻ mới",
+  "todo_tag_name": "Tên thẻ",
+  "todo_tag_edit": "Chỉnh sửa thẻ",
+  "todo_tag_none": "Không có thẻ",
+  "todo_tag_all": "Tất cả",
+  "todo_tag_manage": "Quản lý thẻ",
+  "todo_tag_empty_title": "Chưa có thẻ nào",
+  "todo_tag_folders": "Thư mục",
+  "todo_tag_list": "Danh sách",
+  "todo_tag_icon": "Biểu tượng",
+  "todo_tag_pick": "Chọn thẻ",
+  "todo_tag_filtered": "Được lọc theo {name}",
+  "@todo_tag_filtered": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "uncategorized": "Chưa phân loại",
+  "more_icons": "Thêm biểu tượng",
+  "less_icons": "Ít biểu tượng hơn",
+  "completion_time": "Thời gian hoàn thành",
+  "current_streak": "Chuỗi hiện tại",
+  "days_active": "Số ngày hoạt động",
+  "completions_per_month": "Số lượng hoàn thành / Tháng",
+  "overview": "Tổng quản",
+  "support": "Hỗ trợ",
+  "profile": "Hồ sơ",
+  "about_app": "Về ứng dụng này",
+  "about_app_sub": "Phiên bản, phần cảm ơn và mã nguồn",
+  "rate_github": "Sao trên Github",
+  "rate_github_sub": "Hỗ trợ dự án này với một ngôi sao",
+  "buy_coffee": "Hãy mua cho tôi 1 tách cà phê",
+  "buy_coffee_sub": "Giúp giữ cho ứng dụng này được miễn phí",
+  "support_thanks_title": "Cảm ơn vì bạn đã ở đây 🤍",
+  "support_thanks_body": "Streak hoàn toàn miễn phí và sẽ luôn như vậy, không có quảng cáo và không có gì ẩn giấu.\n\nNếu ứng dụng này giúp bạn hình thành thói quen, việc mua cho tôi một tách cà phê sẽ khiến tôi rất vui ☕\nVà nếu bạn không thể, cũng đừng lo: một ngôi sao trên GitHub cũng đủ làm tôi vui rồi ⭐",
+  "view_source": "Xem mã nguồn trên Github",
+  "discard_changes_body": "Những thay đổi mà bạn đã thực hiện đối với thói quen này sẽ bị mất.",
+  "todo_discard_body": "Những thay đổi mà bạn đã thực hiện đối với nhiệm vụ này sẽ bị mất.",
+  "all_done_today": "Hôm nay đã hoàn thành hết rồi!",
+  "x_of_y_completed": "Đã hoàn thành {done} trong {total}",
+  "@x_of_y_completed": {
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "onb1_body": "Chỉ cần một lần chạm là bạn đã ghi lại thói quen của mình và thấy động lực của bạn tăng lên từng ngày.",
+  "onb2_title": "Duy trì tiến độ",
+  "onb2_body": "Các mục tiêu hàng ngày, hàng tuần hoặc hàng tháng kèm theo các lời nhắc thông minh để bạn không bỏ sót điều gì.",
+  "onb3_title": "Theo dõi tiến độ của bạn",
+  "onb3_body": "Những số liệu thống kê phong phú cùng bảng theo dõi hàng năm sẽ cho bạn thấy rõ bạn đã tiến bộ được bao xa.",
+  "get_started": "Bắt đầu",
+  "onb_kicker": "Chào mừng đến với",
+  "onb_blurb": "Những việc nhỏ thực hiện hàng ngày sẽ dần trở thành thói quen mà bạn duy trì.",
+  "onb_private_title": "Riêng tư và ngoại tuyến",
+  "onb_yours_body": "Sao lưu dữ liệu hoặc mang theo bất cứ khi nào bạn muốn.",
+  "data_folder_move_body": "Streak sẽ đóng lại và chuyển dữ liệu của bạn sang {path}. Khi ứng dụng đóng lại, hãy mở lại ứng dụng. Nếu có sự cố xảy ra, dữ liệu của bạn vẫn được giữ nguyên tại vị trí hiện tại.",
+  "@data_folder_move_body": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "refresh_now_sub": "Nhập những gì các thiết bị khác của bạn đã để lại trong thư mục",
+  "auto_backup_no_permission": "Quyền lưu trữ bị từ chối",
+  "auto_backup_folder_default": "Trong ứng dụng (sẽ bị xóa nếu bạn gỡ cài đặt ứng dụng)",
+  "export_backup": "Xuất bản sao lưu",
+  "refresh_brought": "Thói quen của bạn đã được cập nhật",
+  "refresh_nothing": "Không có gì mới trong thư mục",
+  "import_backup": "Nhập bản sao lưu",
+  "import_backup_sub": "Khôi phục thói quen từ tệp",
+  "import_from_app": "Nhập từ ứng dụng khác",
+  "import_card_body": "Chuyển các thói quen và lịch sử sử dụng từ các ứng dụng khác sang",
+  "import_from_app_done": "Đã nhập {habits} thói quen ({days} ngày) từ {source}",
+  "@import_from_app_done": {
+    "placeholders": {
+      "habits": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "import_failed": "Không thể nhập tệp đó",
+  "about": "Về",
+  "backup_saved": "Đã lưu bản sao",
+  "export_cancelled": "Đã hủy xuất",
+  "habits_imported": "Đã nhập thói quen",
+  "description_hint": "Ghi chú (tùy chọn)",
+  "icon": "Biểu tượng",
+  "category": "Danh mục",
+  "category_health": "Sức khỏe",
+  "category_fitness": "Thể chất",
+  "category_mindfulness": "Tinh thần",
+  "category_productivity": "Năng suất",
+  "category_learning": "Học tập",
+  "category_finance": "Tài chính",
+  "streak_unit_week": "{count} tuần",
+  "@streak_unit_week": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "streak_unit_month": "{count} tháng",
+  "@streak_unit_month": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "kind_locked_hint": "Không thể thay đổi loại thói quen sau khi đã tạo thói quen đó.",
+  "kind_negative_hint": "Theo mặc định, mỗi ngày đều được tính là ngày tuân thủ: chuỗi ngày của bạn sẽ tự động tăng lên. Chỉ cần nhấn vào dấu tích khi bạn lỡ vi phạm; ngày đó sẽ chuyển sang màu đỏ và bạn có thể hủy bỏ việc đó.",
+  "cost_per_day": "Chi phí mỗi ngày",
+  "cost_note": "Tùy chọn. Hãy để trống nếu thói quen này không tốn tiền.",
+  "currency": "Tiền tệ",
+  "currency_hint": "Ký hiệu hoặc mã",
+  "money_saved": "Tiền tiết kiệm được",
+  "clean_days": "Ngày tuân thủ",
+  "quant_preset_reading": "Đọc",
+  "quant_preset_generic": "Tùy chọn",
+  "quant_preset_scale": "thang đo",
+  "scale_pick_title": "Hôm nay bạn thế nào ?",
+  "scale_per_day": "Ngày qua ngày",
+  "quant_tap_amount": "Số lượng mỗi lần chạm",
+  "quant_logged_days": "Số ngày đã ghi lại",
+  "reminder_habit_days_hint": "Nó sẽ reo vào những ngày đến hạn thực hiện thói quen đó.",
+  "reminder_habit_days": "Vào những ngày thực hiện thói quen",
+  "focus_label": "Nhãn",
+  "focus_label_none": "Không nhãn",
+  "focus_label_new": "Nhãn mới",
+  "focus_label_remove": "Xóa nhãn",
+  "focus_label_remove_confirm": "Xóa",
+  "by_label": "Theo nhãn",
+  "log_relapse_body": "Điều này sẽ làm gián đoạn chuỗi thành tích sạch của \"{name}\" hôm nay. Bạn có thể hoàn tác bằng cách nhấn vào đó một lần nữa.",
+  "@log_relapse_body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "streaks": "Chuỗi",
+  "activity": "Hoạt động",
+  "current": "Hiện tại",
+  "best": "Tốt nhất",
+  "total": "Tổng",
+  "relapses": "Các đợt tái phát",
+  "strength": "Sức mạnh",
+  "todo_project_arrange_hint": "Kéo các thư mục đến vị trí bạn muốn.",
+  "todo_tag_empty_body": "Sắp xếp các nhiệm vụ theo dự án, địa điểm hoặc bất kỳ tiêu chí nào bạn muốn.",
+  "completions": "Hoàn thành",
+  "preferences": "Tùy chọn",
+  "my_heatmap": "Bản đồ nhiệt của tôi",
+  "my_heatmap_sub": "Mở bảng kế hoạch hoạt động hàng năm",
+  "about_title": "Được thiết kế dành riêng cho bạn. Miễn phí, mãi mãi.",
+  "about_footer": "Được tạo ra với ☕ và rất nhiều thời gian rảnh.",
+  "close": "Đóng",
+  "about_body": "Streak ra đời từ một ý tưởng đơn giản: Tại sao phải trả tiền chỉ để theo dõi những thói quen của chính mình?\n\nỨng dụng này hoàn toàn mã nguồn mở. Bất kỳ ai cũng có thể xem chính xác cách ứng dụng hoạt động, đề xuất cải tiến hoặc thậm chí tự tạo phiên bản của riêng mình. Không có gì bị che giấu. Không có bất ngờ nào ngoài dự kiến.\n\nQuyền riêng tư của bạn luôn được đảm bảo tuyệt đối — mọi dữ liệu đều nằm trên điện thoại của bạn. Không tài khoản, không máy chủ, không quảng cáo. Không một byte dữ liệu nào rời khỏi thiết bị của bạn.\n\nKhông giới hạn. Tạo bao nhiêu thói quen tùy thích. Không đăng ký trả phí, không phiên bản Pro, không những cửa sổ bật lên yêu cầu bạn trả tiền. Mãi mãi là như vậy.\n\nNếu ứng dụng mang lại giá trị cho bạn, bạn có thể ủng hộ dự án bằng cách tặng một sao trên GitHub hoặc mời tôi một ly cà phê. Nhưng điều đó hoàn toàn tùy tâm — dù có ủng hộ hay không, ứng dụng vẫn luôn thuộc về bạn.",
+  "no_data_yet": "Chưa có dữ liệu",
+  "active_habits": "Thói quen đang có",
+  "total_logs": "Tổng số bản ghi",
+  "completion_rate_short": "Tính nhất quán",
+  "appearance": "Ngoại hình",
+  "data_folder_app": "Bên cạnh ứng dụng",
+  "focus_label_remove_body": "{label} sẽ bị xóa khỏi danh sách. Các phiên đã hoàn thành vẫn được giữ lại.",
+  "@focus_label_remove_body": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "sched_interval": "Khoảng thời gian",
+  "month_fixed_day_hint": "Để lặp lại vào cùng một ngày mỗi tháng, chọn Khoảng thời gian và đặt thành mỗi 1 tháng",
+  "add_reminder": "Thêm nhắc nhở",
+  "reminder_sound": "Âm thanh",
+  "reminder_sound_hint": "Chạm vào âm thanh để nghe thử. Lời nhắc của thói quen này sẽ sử dụng âm thanh đó.",
+  "archive_habit": "Lưu trữ thói quen",
+  "archive": "Lưu trữ",
+  "copy_message": "Sao chép tin nhắn",
+  "message_copied": "Đã sao chép tin nhắn",
+  "app_lock_failed": "Không thể xác minh danh tính của bạn",
+  "app_lock_title": "Streak đã bị khóa",
+  "journey_sub": "{count, plural, =1{1 ảnh} other{{count} ảnh}}",
+  "@journey_sub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journey_empty_sub": "Thêm ảnh vào ghi chú và ảnh sẽ xuất hiện ở đây.",
+  "archive_habit_body": "Chuyển \"{name}\" vào mục lưu trữ? Lịch sử của nó vẫn được giữ lại và bạn có thể khôi phục từ Cài đặt.",
+  "@archive_habit_body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "archived_habits": "Đã lưu trữ thói quen",
+  "todo_delete_title": "{count, plural, =1{Xóa việc cần làm này?} other{Xóa {count} việc cần làm?}}",
+  "@todo_delete_title": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "import_from_app_sub": "Loop Habit Tracker, HabitKit…",
+  "count_days": "{count, plural, =1{1 ngày} other{{count} ngày}}",
+  "@count_days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "count_weeks": "{count, plural, =1{1 tuần} other{{count} tuần}}",
+  "@count_weeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "count_months": "{count, plural, =1{1 tháng} other{{count} tháng}}",
+  "@count_months": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scale_days": "{count, plural, =1{ngày} other{ngày}}",
+  "@scale_days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quant_stats_empty": "Ghi lại một lượng, và số đó sẽ được cộng dồn ở đây, kể cả những ngày bạn chưa đạt mục tiêu.",
+  "tracking_hide_sub": "Những thói quen bạn theo dõi sẽ không hiển thị trong danh sách này",
+  "tracking_show": "Chỉ hiện mục theo dõi ({count})",
+  "@tracking_show": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sched_days": "Ngày",
+  "archived_habits_sub": "Khôi phục chúng hoặc xóa vĩnh viễn",
+  "archived_empty": "Chưa có mục nào được lưu trữ",
+  "archived_empty_sub": "Những thói quen bạn xóa sẽ được chuyển đến đây, cùng toàn bộ lịch sử của chúng.",
+  "restored": "Đã khôi phục thói quen",
+  "delete_forever": "Xóa vĩnh viễn",
+  "delete_forever_body": "Xóa \"{name}\" cùng toàn bộ lịch sử của nó? Thao tác này không thể hoàn tác.",
+  "@delete_forever_body": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleted_forever": "Đã xóa thói quen",
+  "clear_progress": "Xóa tiến độ",
+  "clear_progress_sub": "Lịch sử, ghi chú và phiên tập trung",
+  "clear_progress_warning": "Thao tác này sẽ xóa tất cả ngày đã ghi lại, ghi chú và phiên tập trung, nhưng vẫn giữ lại các thói quen, lịch trình và cài đặt của bạn. Bạn không thể hoàn tác thao tác này, trừ khi có bản sao lưu để nhập lại sau đó.",
+  "clear_progress_confirm": "Xóa tiến độ",
+  "clear_progress_done": "Đã xóa tiến độ",
+  "wipe_data_sub": "Thói quen, ghi chú, phiên tập trung và cài đặt",
+  "day_start_sub": "Những đêm thức khuya vẫn được tính vào ngày hôm trước",
+  "day_unmarked": "Đã hủy đánh dấu {date}",
+  "@day_unmarked": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "habit_archived": "Đã lưu trữ thói quen",
+  "duplicate_habit": "Nhân đôi thói quen",
+  "export_habit": "Xuất thói quen này",
+  "habit_links": "Liên kết cho các quy trình tự động hóa",
+  "habit_link_undo": "Bỏ đánh dấu ngày",
+  "habit_link_focus": "Bắt đầu phiên tập trung",
+  "habit_link_open": "Mở thói quen",
+  "habit_link_day": "Để chọn ngày khác, thêm &day=2026-10-31 vào cuối liên kết.",
+  "habit_duplicated": "Đã thêm {name}",
+  "@habit_duplicated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "share_blur": "Làm mờ",
+  "log_relapse_title": "Ghi lại một lần tái phát?",
+  "every_n_weeks": "{n, plural, =1{Hàng tuần} other{Mỗi {n} tuần}}",
+  "@every_n_weeks": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "every_n_months": "{n, plural, =1{Hàng tháng} other{Mỗi {n} tháng}}",
+  "@every_n_months": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "todo_project_delete_body": "Dự án sẽ bị xóa. Các công việc vẫn được giữ lại.",
+  "todo_tag_delete_body": "Thẻ sẽ bị xóa. Các công việc vẫn được giữ lại.",
+  "todo_tag_count": "{n} chưa hoàn thành",
+  "@todo_tag_count": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "import_question_body": "Thay thế tất cả thói quen hiện tại của bạn bằng dữ liệu từ bản sao lưu hay gộp chúng lại với nhau?",
+  "import_replace": "Thay thế tất cả",
+  "import_merge": "Gộp",
+  "quote_1": "Tích tiểu thành đại.",
+  "quote_2": "Nước chảy đá mòn.",
+  "quote_3": "Đừng bỏ rơi chính mình.",
+  "quote_4": "Sống từng ngày một.",
+  "quote_5": "Chậm mà chắc.",
+  "quote_6": "Hoàn thành còn hơn hoàn hảo.",
+  "quote_7": "Đã đi thì đừng ngại đường xa.",
+  "quote_8": "Góp gió thành bão.",
+  "quote_9": "Vạn sự khởi đầu nan.",
+  "quote_10": "Đầu xuôi, đuôi lọt.",
+  "quote_11": "Tự chủ để tự do.",
+  "quote_12": "Mỗi ngày đều đáng quý.",
+  "just_tracking_option": "Chỉ cung cấp tính năng theo dõi",
+  "just_tracking_option_sub": "Thêm nút bật/tắt khi tạo thói quen",
+  "just_tracking": "Chỉ theo dõi",
+  "just_tracking_sub": "Vẫn có lưới và số liệu riêng, nhưng không tính vào Tiến độ và tổng số thói quen trong ngày",
+  "no_goal": "Không có mục tiêu hàng ngày",
+  "no_goal_sub": "Chỉ cần ghi lại giá trị, như cân nặng. Có ghi nhận là được tính cho ngày đó.",
+  "any_amount": "Bất kỳ giá trị nào cũng được tính",
+  "any_amount_sub": "Chỉ cần ghi nhận một giá trị là hoàn thành ngày, dù chưa đạt mục tiêu.",
+  "at_most": "Tối đa",
+  "at_most_sub": "Mục tiêu là giới hạn. Ghi nhận giá trị bằng hoặc thấp hơn giới hạn là hoàn thành ngày.",
+  "any_step": "Đã hoàn thành một phần",
+  "any_step_sub": "Hoàn thành một bước là đủ để tính là hoàn thành ngày.",
+  "steps_needed_sub": "Ngày được tính là hoàn thành khi đạt {needed} trong {total} bước.",
+  "@steps_needed_sub": {
+    "placeholders": {
+      "needed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sched_start": "Bắt đầu vào",
+  "avoid_since": "Từ",
+  "from_last_done": "Tính từ lần gần nhất",
+  "month_weekday": "Cùng thứ mỗi tháng",
+  "month_weekday_sub": "Vào {when} mỗi tháng, không theo ngày cố định.",
+  "@month_weekday_sub": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "nth_weekday": "{n, select, first{first} second{second} third{third} fourth{fourth} other{last}} {day}",
+  "@nth_weekday": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  }
+}

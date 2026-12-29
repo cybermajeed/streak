@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
@@ -32,13 +33,15 @@ import 'package:streak/features/habits/pages/note_editor_page.dart';
 import 'package:streak/features/focus/widgets/focus_pill.dart';
 import 'package:streak/features/habits/state/categories_controller.dart';
 import 'package:streak/features/habits/widgets/category_editor_sheet.dart';
+import 'package:streak/features/habits/widgets/past_check_notice.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
 import 'package:streak/features/todos/pages/todos_page.dart';
-
 import 'package:streak/features/habits/widgets/classic_habit_list.dart';
 import 'package:streak/features/habits/widgets/daily_quote.dart';
 import 'package:streak/features/habits/widgets/express_habit_list.dart';
 import 'package:streak/features/habits/widgets/express_today_hero.dart';
+import 'package:streak/features/habits/widgets/today_day_sheet.dart';
+import 'package:streak/features/habits/widgets/today_week_strip.dart';
 import 'package:streak/features/habits/widgets/today_filter_sheet.dart';
 import 'package:streak/features/habits/widgets/grid_habit_cards.dart';
 import 'package:streak/features/habits/widgets/relapse_dialog.dart';
@@ -46,6 +49,7 @@ import 'package:streak/features/habits/widgets/habit_heatmap.dart';
 import 'package:streak/features/habits/widgets/minimal_habit_list.dart';
 import 'package:streak/features/habits/widgets/slot_transition.dart';
 import 'package:streak/features/habits/widgets/today_progress.dart';
+import 'package:streak/features/habits/widgets/today_tiles.dart';
 import 'package:streak/features/habits/widgets/focus_only_dialog.dart';
 import 'package:streak/features/habits/widgets/unscheduled_day_dialog.dart';
 import 'package:streak/features/habits/widgets/vacation_sheet.dart';
@@ -69,10 +73,28 @@ class HomePage extends StatefulWidget {
 
 const _sinkDelay = Duration(milliseconds: 2500);
 
-class _HomePageState extends State<HomePage> {
+Route<void>? _newHabitForm;
+
+void _openNewHabit() {
+  if (_newHabitForm?.isActive ?? false) return;
+  final route = AppNavigator.route<void>(
+    const HabitFormPage(),
+    fullscreenDialog: true,
+  );
+  _newHabitForm = route;
+  AppNavigator.pushRoute(route);
+}
+
+class _HomePageState extends State<HomePage> with ShortcutHost {
+  @override
+  Map<AppShortcut, VoidCallback> get shortcuts => {
+        AppShortcut.create: _openNewHabit,
+      };
+
   final _confetti = ValueNotifier(0);
   final _scrolled = ValueNotifier(false);
   String? _category;
+  String _search = '';
   late HeatmapMode _mode;
   bool _reordering = false;
 
@@ -129,6 +151,8 @@ class _HomePageState extends State<HomePage> {
       context,
       mode: modes ? _mode : null,
       onMode: _changeMode,
+      query: _search,
+      onQuery: (value) => setState(() => _search = value),
     );
   }
 
@@ -390,14 +414,11 @@ class _HomePageState extends State<HomePage> {
       extendBodyBehindAppBar: classic,
       floatingActionButton: express && !_reordering
           ? Padding(
-              padding: EdgeInsets.only(bottom: wide ? 0 : 74),
+              padding: EdgeInsets.only(bottom: wide ? 0 : 82),
               child: ExpressFab(
                 icon: LucideIcons.plus,
                 label: context.l10n.add_habit,
-                onPressed: () => AppNavigator.push(
-                  const HabitFormPage(),
-                  fullscreenDialog: true,
-                ),
+                onPressed: _openNewHabit,
               ),
             )
           : null,
@@ -461,7 +482,7 @@ class _HomePageState extends State<HomePage> {
                   icon: LucideIcons.listFilter,
                   tooltip: context.l10n.today_filter,
                   style: MorphMenuStyle.paper(context),
-                  active: todayFiltered(settings),
+                  active: todayFiltered(settings) || _search.isNotEmpty,
                   onTap: () => _openFilter(settings),
                 ),
                 const SizedBox(width: 10),
@@ -501,24 +522,28 @@ class _HomePageState extends State<HomePage> {
                   onTap: () => settings.setCompactCards(!settings.compactCards),
                 ),
                 const SizedBox(width: 8),
-                const FocusPill(glass: true),
-                const SizedBox(width: 8),
+                if (settings.focusEnabled) ...[
+                  const FocusPill(glass: true),
+                  const SizedBox(width: 8),
+                ],
                 if (bigText)
-                  GlassIconButton(
-                    icon: LucideIcons.plus,
-                    tooltip: context.l10n.add_habit,
-                    onTap: () => AppNavigator.push(
-                      const HabitFormPage(),
-                      fullscreenDialog: true,
+                  Tooltip(
+                    message: context.l10n.add_habit,
+                    child: GlassPill(
+                      tint: context.colors.primary,
+                      onTap: _openNewHabit,
+                      child: Icon(
+                        LucideIcons.plus,
+                        size: 19,
+                        color: context.colors.onPrimary,
+                        semanticLabel: context.l10n.add_habit,
+                      ),
                     ),
                   )
                 else
                   GlassPill(
                     tint: context.colors.primary,
-                    onTap: () => AppNavigator.push(
-                      const HabitFormPage(),
-                      fullscreenDialog: true,
-                    ),
+                    onTap: _openNewHabit,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -553,7 +578,7 @@ class _HomePageState extends State<HomePage> {
             IconButton(
               tooltip: context.l10n.notes_all,
               icon: const Icon(LucideIcons.notebookPen, size: 21),
-              visualDensity: VisualDensity.compact,
+              visualDensity: express ? null : VisualDensity.compact,
               onPressed: () => AppNavigator.push(const AllNotesPage()),
             ),
           if (!minimal && !_reordering)
@@ -576,57 +601,85 @@ class _HomePageState extends State<HomePage> {
               onPressed: () => AppNavigator.push(const StatisticsPage()),
             ),
           Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: _reordering
+            padding: EdgeInsets.only(
+              right: !express || _reordering
+                  ? 16
+                  : context.select<FocusController, bool>((f) => f.isActive)
+                  ? 12
+                  : 4,
+            ),
+            child: _reordering && classic
+                ? GlassPill(
+                    tint: context.colors.primary,
+                    onTap: () => setState(() => _reordering = false),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.check,
+                          size: 16,
+                          color: context.colors.onPrimary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          context.l10n.done,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: context.colors.onPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : _reordering
                 ? FilledButton.icon(
                     onPressed: () => setState(() => _reordering = false),
                     icon: const Icon(LucideIcons.check, size: 18),
                     label: Text(context.l10n.done),
                     style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
+                      backgroundColor: minimal ? context.colors.onSurface : null,
+                      foregroundColor: minimal ? context.colors.surface : null,
+                      shape: express
+                          ? const StadiumBorder()
+                          : RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                   )
                 : express
-                ? const SizedBox.shrink()
-                : minimal || bigText
-                ? IconButton(
-                    onPressed: () => AppNavigator.push(
-                      const HabitFormPage(),
-                      fullscreenDialog: true,
-                    ),
-                    icon: Icon(
-                      LucideIcons.circlePlus,
-                      size: 26,
-                      color: context.colors.onSurface,
-                    ),
-                  )
-                : FilledButton.icon(
-                    onPressed: () => AppNavigator.push(
-                      const HabitFormPage(),
-                      fullscreenDialog: true,
-                    ),
-                    icon: const Icon(LucideIcons.plus, size: 16),
-                    label: Text(
-                      context.l10n.new_label,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                    ? const SizedBox.shrink()
+                    : minimal || bigText
+                    ? IconButton(
+                        onPressed: _openNewHabit,
+                        icon: Icon(
+                          LucideIcons.circlePlus,
+                          size: 26,
+                          color: context.colors.onSurface,
+                        ),
+                      )
+                    : FilledButton.icon(
+                        onPressed: _openNewHabit,
+                        icon: const Icon(LucideIcons.plus, size: 16),
+                        label: Text(
+                          context.l10n.new_label,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
                       ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
           ),
         ],
       ),
@@ -674,7 +727,7 @@ class _HomePageState extends State<HomePage> {
                   ? all.where((h) => h.isScheduledOn(today)).toList()
                   : all;
               final tracked = settings.hideTracking
-                  ? scheduled.where((h) => !h.tracking).toList()
+                  ? scheduled.where((h) => !h.tracking || h.isScale).toList()
                   : scheduled;
               final listed = settings.hideClean
                   ? tracked
@@ -682,11 +735,17 @@ class _HomePageState extends State<HomePage> {
                           h.kind != HabitKind.negative || h.isRelapseOn(today))
                       .toList()
                   : tracked;
-              final filtered = _category == null
+              final inCategory = _category == null
                   ? listed
                   : listed.where((h) => h.category == _category).toList();
+              final needle = _search.trim().toLowerCase();
+              final filtered = needle.isEmpty
+                  ? inCategory
+                  : inCategory
+                      .where((h) => h.name.toLowerCase().contains(needle))
+                      .toList();
 
-              final hidingDone = settings.hideDone && !_reordering;
+              final hidingDone = settings.hideDone && !_reordering && needle.isEmpty;
               final shown = hidingDone
                   ? filtered
                       .where((h) => !(_frozen[h.id] ?? h.isDoneForNow))
@@ -697,9 +756,10 @@ class _HomePageState extends State<HomePage> {
                   ? shown
                   : _completedLast(shown);
               _visible = visible;
-              final hidden = _reordering || !todayFiltered(settings)
+              final hidden = _reordering ||
+                      !(todayFiltered(settings) || settings.hideDone)
                   ? const <Habit>[]
-                  : _hiddenFrom(all, visible, settings.hideTracking);
+                  : _hiddenFrom(all, visible, needle);
               if (hidden.isEmpty) _peek = false;
               final more = _peek ? hidden : const <Habit>[];
               _peeked = {for (final habit in more) habit.id};
@@ -712,6 +772,8 @@ class _HomePageState extends State<HomePage> {
                     );
               final allDone =
                   hidingDone && visible.isEmpty && filtered.isNotEmpty;
+              final noMatch =
+                  needle.isNotEmpty && visible.isEmpty && hidden.isEmpty;
               void openFilter() => _openFilter(settings);
 
               final header = _reordering
@@ -729,11 +791,76 @@ class _HomePageState extends State<HomePage> {
                       categories: categories,
                       category: _category,
                       onCategory: _pickCategory,
-                      filtered: todayFiltered(settings),
+                      filtered: todayFiltered(settings) || _search.isNotEmpty,
                       onFilter: openFilter,
                       allDone: allDone,
+                      noMatch: noMatch,
                     )
-                  : Column(
+                  : TodayHeaderSwitch(
+                      wide: minimal
+                          ? null
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const DailyQuote(),
+                                const SizedBox(height: 12),
+                                if (settings.showTodayProgress) ...[
+                                  IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(
+                                          flex: 3,
+                                          child: TodayProgress(
+                                            done: done,
+                                            total: total,
+                                            ratio: ratio,
+                                          ),
+                                        ),
+                                        if (settings.focusEnabled) ...[
+                                          const SizedBox(width: 12),
+                                          const Expanded(flex: 2, child: FocusTodayTile()),
+                                        ],
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          flex: 2,
+                                          child: PerfectStreakTile(habits: all),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                ],
+                                Row(
+                                  children: [
+                                    if (settings.cardActivity &&
+                                        settings.viewSwitcher) ...[
+                                      SizedBox(
+                                        width: 380,
+                                        child: _ViewSelector(
+                                          mode: _mode,
+                                          onChanged: _changeMode,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 16),
+                                    ],
+                                    Expanded(
+                                      child: _CategoryBar(
+                                        categories: categories,
+                                        selected: _category,
+                                        onSelected: _pickCategory,
+                                        filtered: todayFiltered(settings) ||
+                                            _search.isNotEmpty,
+                                        onFilter: openFilter,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                if (allDone || noMatch) TodayAllDone(noMatch: noMatch),
+                              ],
+                            ),
+                      narrow: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (!minimal) const DailyQuote(),
@@ -748,17 +875,53 @@ class _HomePageState extends State<HomePage> {
                         ],
                         if (!minimal || categories.isNotEmpty) ...[
                           const SizedBox(height: 14),
+                          if (minimal)
+                            MinimalChips(
+                              children: [
+                                for (final category in [null, ...categories])
+                                  GestureDetector(
+                                    onLongPress: () =>
+                                        showCategoryOrderSheet(context),
+                                    child: MinimalChip(
+                                      label: category == null
+                                          ? context.l10n.all
+                                          : context.categoryLabel(category),
+                                      active: _category == category,
+                                      onTap: () => _pickCategory(category),
+                                    ),
+                                  ),
+                              ],
+                            )
+                          else
                           _CategoryBar(
                             categories: categories,
                             selected: _category,
                             onSelected: _pickCategory,
-                            filtered: todayFiltered(settings),
+                            filtered: todayFiltered(settings) || _search.isNotEmpty,
                             onFilter: minimal ? null : openFilter,
                           ),
                         ],
                         const SizedBox(height: 14),
-                        if (allDone) const TodayAllDone(),
+                        if (allDone || noMatch) TodayAllDone(noMatch: noMatch),
                       ],
+                    ),
+                    );
+
+              final strip = settings.todayWeekStrip && !_reordering
+                  ? TodayWeekStrip(
+                      habits: all,
+                      onSelected: (day) => showTodayDaySheet(
+                        context,
+                        day: day,
+                        onToggle: _toggle,
+                      ),
+                    )
+                  : null;
+              final headed = strip == null
+                  ? header
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [strip, header],
                     );
 
               final ValueChanged<Habit>? swipe = settings.swipeCards
@@ -785,7 +948,7 @@ class _HomePageState extends State<HomePage> {
                         habits: visible,
                         mode: _mode,
                         reordering: _reordering,
-                        header: header,
+                        header: headed,
                         fold: fold,
                         more: more,
                         onReorder: (oldIndex, newIndex) =>
@@ -802,7 +965,7 @@ class _HomePageState extends State<HomePage> {
                     ? MinimalHabitList(
                         habits: visible,
                         mode: _mode,
-                        header: header,
+                        header: headed,
                         fold: fold,
                         more: more,
                         onOpen: _openDetails,
@@ -817,7 +980,7 @@ class _HomePageState extends State<HomePage> {
                         habits: visible,
                         mode: _mode,
                         reordering: _reordering,
-                        header: header,
+                        header: headed,
                         fold: fold,
                         more: more,
                         onReorder: (oldIndex, newIndex) =>
@@ -896,6 +1059,7 @@ class _HomePageState extends State<HomePage> {
 
     await controller.toggle(id, date);
     if (!mounted) return;
+    announcePastCheck(context, controller, habit, date, wasDone);
 
     final updated = controller.byId(id);
     if (today &&
@@ -960,14 +1124,17 @@ class _HomePageState extends State<HomePage> {
   List<Habit> _hiddenFrom(
     List<Habit> all,
     List<Habit> shown,
-    bool hideTracking,
+    String needle,
   ) {
     final ids = {for (final habit in shown) habit.id};
+    final today = AppClock.today();
     return [
+      for (final away in const [true, false])
       for (final habit in all)
-        if (!ids.contains(habit.id) &&
-            !(hideTracking && habit.tracking) &&
-            (_category == null || habit.category == _category))
+        if (habit.isPausedOn(today) == away &&
+            !ids.contains(habit.id) &&
+            (_category == null || habit.category == _category) &&
+            habit.name.toLowerCase().contains(needle))
           habit,
     ];
   }
@@ -979,6 +1146,13 @@ class _HomePageState extends State<HomePage> {
     }
     if (hidden.every((habit) => habit.isDoneForNow)) {
       return context.l10n.today_fold_done(count);
+    }
+    if (hidden.every((habit) => habit.isPausedOn(today))) {
+      return context.l10n.today_fold_vacation(count);
+    }
+    final away = hidden.where((habit) => habit.isPausedOn(today)).length;
+    if (away > 0) {
+      return '${context.l10n.today_fold_hidden(count)} · ${context.l10n.today_fold_vacation(away)}';
     }
     return context.l10n.today_fold_hidden(count);
   }
@@ -1028,12 +1202,31 @@ class _ReorderBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
+    if (sheetStyle(context) == 1) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: MinimalCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(LucideIcons.arrowUpDown, size: 18, color: context.tokens.muted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(text, style: sheetOptionStyle(context, size: 14)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: scheme.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(
+          context.watch<SettingsController>().isExpressStyle ? 26 : 16,
+        ),
         border: Border.all(color: scheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
@@ -1081,7 +1274,7 @@ class _ViewSelector extends StatelessWidget {
         children: [
           Positioned.fill(
             child: AnimatedAlign(
-              alignment: Alignment(-1 + index.toDouble(), 0),
+              alignment: AlignmentDirectional(-1 + index.toDouble(), 0),
               duration: const Duration(milliseconds: 380),
               curve: Curves.easeOutBack,
               child: FractionallySizedBox(
@@ -1236,28 +1429,23 @@ class _Chip extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           onLongPress: onLongPress,
-          child: AnimatedScale(
-            scale: active ? 1 : 0.95,
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutBack,
-            child: AnimatedContainer(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? scheme.primary : scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active ? scheme.primary : scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+              style: DefaultTextStyle.of(context).style.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: active ? scheme.onPrimary : context.tokens.muted,
               ),
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 220),
-                style: DefaultTextStyle.of(context).style.copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: active ? scheme.onPrimary : context.tokens.muted,
-                ),
-                child: Text(label),
-              ),
+              child: Text(label),
             ),
           ),
         ),
@@ -1275,16 +1463,22 @@ class _EmptyState extends StatelessWidget {
       icon: LucideIcons.sprout,
       title: context.l10n.empty_title,
       message: context.l10n.empty_body,
-      action: FilledButton.icon(
-        onPressed: () => AppNavigator.push(
-          const HabitFormPage(),
-          fullscreenDialog: true,
-        ),
+      action: sheetStyle(context) == 1
+          ? MinimalButton(
+              icon: LucideIcons.plus,
+              label: context.l10n.add_habit,
+              height: 48,
+              onPressed: _openNewHabit,
+            )
+          : FilledButton.icon(
+        onPressed: _openNewHabit,
         icon: const Icon(LucideIcons.plus, size: 18),
         label: Text(context.l10n.add_habit),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
+          shape: context.watch<SettingsController>().isExpressStyle
+              ? const StadiumBorder()
+              : RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
         ),

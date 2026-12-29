@@ -96,15 +96,16 @@ Everything stays on your device. No account, no ads, nothing to sync.
 ### Tracking
 
 - One-tap logging from the home screen, a widget or the notification
-- Three kinds of habit: **normal**, **avoid** (with relapses) and **amount**,
-  with your unit and daily goal
+- Four kinds of habit: **normal**, **avoid** (with relapse reasons), **amount**
+  (with your unit and daily goal), and **scale** (1–5 faces)
 - **Checklists** split a habit into steps, done when all are checked
 - **Flexible schedules**: daily, X times a week or month, chosen weekdays, or
   every N days
-- **Fill in the past**: tap any day to add or remove it
-- **Day notes**: long-press a day to write what happened, or attach a photo
-- **Vacation mode** pauses a habit without breaking anything
-- **Task & to-do manager**: organize tasks with due dates, repeats, priorities, projects, tags, checklists, and paper or list views
+- **Second chances** keep your streak alive after a single missed day
+- **Fill in the past**: tap any day to add or remove it (with undo)
+- **Day notes**: long-press a day to write up to 5,000 characters, attach a photo, or search all notes
+- **Timed vacation mode** pauses a habit for any number of days without breaking anything
+- **Task & to-do manager**: organize tasks with smart dates in titles, spaced review repeats, priorities, projects, custom-colored tags, checklists, Focus launch, and paper or list views
 
 </td>
 <td width="50%" valign="top">
@@ -144,7 +145,7 @@ Everything stays on your device. No account, no ads, nothing to sync.
 - **Classic, Minimal or Express**: three complete designs, each with its own
   typography, shapes and motion
 - Minimalist icon pack, or any emoji you like
-- Custom accent color with a full picker
+- Custom accent color or **system accent color**, plus **system/custom font** picker
 - Light and dark themes, plus five app backgrounds: solid, gradient, dots,
   true-black OLED or a photo of your own
 - Cover photos, categories, drag-to-reorder, profile name and photo
@@ -172,7 +173,7 @@ Everything stays on your device. No account, no ads, nothing to sync.
 
 ### Your data
 
-- **Import** from Loop Habit Tracker, HabitKit, Habitica and HabitBull,
+- **Import** from Loop Habit Tracker, HabitKit, Habitica, HabitBull and **HabitNow**,
   history and streaks included, or any CSV with a habit and a date
 - Backup and restore with a single file you keep yourself
 - **Automatic backups**, daily or weekly, to a folder of your choosing

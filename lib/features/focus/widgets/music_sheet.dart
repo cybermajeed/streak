@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
+import 'package:streak/core/express/express_switch.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/widgets/sheet_type.dart';
 import 'package:streak/core/utils/responsive.dart';
@@ -13,6 +15,8 @@ import 'package:streak/core/widgets/delete_sheet.dart';
 import 'package:streak/core/utils/app_snackbar.dart';
 import 'package:streak/core/utils/cover_storage.dart';
 import 'package:streak/features/focus/state/focus_audio.dart';
+import 'package:streak/features/focus/state/focus_controller.dart';
+import 'package:streak/services/focus_service.dart';
 import 'package:streak/features/focus/widgets/focus_backgrounds.dart';
 import 'package:streak/features/focus/widgets/focus_video_scene.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
@@ -310,6 +314,13 @@ class _AlertRow extends StatelessWidget {
     return alert.split(RegExp(r'[\\/]')).last;
   }
 
+  Future<void> _vibrate(BuildContext context, bool value) async {
+    final focus = context.read<FocusController>();
+    await settings.setFocusVibrate(value);
+    focus.refreshAlert();
+    if (value) await FocusService.vibrate(trial: true);
+  }
+
   Future<void> _pick(BuildContext context) async {
     final alert = settings.focusAlert;
     await showOptionSheet(
@@ -356,6 +367,47 @@ class _AlertRow extends StatelessWidget {
           ),
           onTap: () => _pick(context),
         ),
+        if (Platform.isAndroid)
+          if (settings.isExpressStyle)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.l10n.focus_vibrate, style: sheetOptionStyle(context)),
+              subtitle: Text(
+                context.l10n.focus_vibrate_sub,
+                style: TextStyle(fontSize: 12.5, color: context.tokens.muted),
+              ),
+              onTap: () => _vibrate(context, !settings.focusVibrate),
+              trailing: ExpressSwitch(
+                value: settings.focusVibrate,
+                onChanged: (value) => _vibrate(context, value),
+              ),
+            )
+          else
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: settings.focusVibrate,
+              onChanged: (value) => _vibrate(context, value),
+              title: Text(context.l10n.focus_vibrate, style: sheetOptionStyle(context)),
+              subtitle: Text(
+                context.l10n.focus_vibrate_sub,
+                style: TextStyle(fontSize: 12.5, color: context.tokens.muted),
+              ),
+            ),
+        if (settings.isExpressStyle)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.l10n.focus_hold, style: sheetOptionStyle(context)),
+            subtitle: Text(
+              context.l10n.focus_hold_sub,
+              style: TextStyle(fontSize: 12.5, color: context.tokens.muted),
+            ),
+            onTap: () => settings.setFocusHold(!settings.focusHold),
+            trailing: ExpressSwitch(
+              value: settings.focusHold,
+              onChanged: settings.setFocusHold,
+            ),
+          )
+        else
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: settings.focusHold,

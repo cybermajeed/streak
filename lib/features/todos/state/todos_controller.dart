@@ -7,19 +7,32 @@ import 'package:streak/core/utils/cover_storage.dart';
 import 'package:streak/features/todos/data/todo.dart';
 import 'package:streak/features/todos/data/todo_groups.dart';
 import 'package:streak/features/todos/data/todo_repeat.dart';
+import 'package:streak/services/check_sound.dart';
 import 'package:streak/services/notification_service.dart';
 import 'package:streak/services/todos_widget_service.dart';
 import 'package:uuid/uuid.dart';
 
 class TodosController extends ChangeNotifier {
   TodosController() {
-    _todos = LocalStore.readTodos();
+    _todos = _read();
     if (!NotificationService.armedToday('todoRemindersArmedOn')) {
       unawaited(_notifications.rescheduleTodos(_todos));
     }
   }
 
+  static List<Todo> _read() {
+    final known = {for (final tag in LocalStore.readTodoTags()) tag.id};
+    return [
+      for (final todo in LocalStore.readTodos())
+        todo.project.isEmpty || known.contains(todo.project)
+            ? todo
+            : todo.copyWith(project: ''),
+    ];
+  }
+
   final _notifications = NotificationService();
+
+  Future<void> Function(Todo? before, Todo? after, List<Todo> todos)? onDone;
 
   late List<Todo> _todos;
   bool _lowFirst = LocalStore.setting('todoLowFirst', false);
@@ -79,13 +92,36 @@ class TodosController extends ChangeNotifier {
   int get doneCount => _counts.done;
 
   void reload() {
-    _todos = LocalStore.readTodos();
+    final before = {for (final todo in _todos) todo.id: todo};
+    _todos = _read();
+    _lowFirst = LocalStore.setting('todoLowFirst', false);
+    _sort = todoSortOf(LocalStore.setting('todoSortBy', 0));
     notifyListeners();
     TodosWidgetService.syncSoon(_todos);
+    unawaited(_rescheduleChanged(before));
+  }
+
+  Future<void> _rescheduleChanged(Map<String, Todo> before) async {
+    final now = {for (final todo in _todos) todo.id};
+    for (final id in before.keys) {
+      if (!now.contains(id)) await _notifications.cancelTodo(id);
+    }
+    for (final todo in _todos) {
+      final old = before[todo.id];
+      if (old == null || _remindsDifferently(old, todo)) {
+        await _notifications.scheduleTodo(todo);
+      }
+    }
   }
 
   Future<void> refresh() async {
-    if (!LocalStore.todosChangedElsewhere) return;
+    if (!LocalStore.todosChangedElsewhere) {
+      if (_sectionsDay != AppClock.today().epochDay) {
+        notifyListeners();
+        TodosWidgetService.syncSoon(_todos);
+      }
+      return;
+    }
     await LocalStore.reloadTodos();
     reload();
   }
@@ -105,6 +141,7 @@ class TodosController extends ChangeNotifier {
     bool pinned = false,
     TodoRepeat? repeat,
     bool focusOnly = false,
+    int? remindBefore,
   }) async {
     final todo = Todo(
       id: const Uuid().v4(),
@@ -122,6 +159,7 @@ class TodosController extends ChangeNotifier {
       pinned: pinned,
       repeat: repeat,
       focusOnly: focusOnly,
+      remindBefore: remindBefore,
       createdAt: DateTime.now(),
     );
     _todos.add(todo);
@@ -132,10 +170,11 @@ class TodosController extends ChangeNotifier {
     return todo;
   }
 
-  Future<void> update(Todo todo) async {
+  Future<void> update(Todo todo, {bool keepImages = false}) async {
     final index = _counts.at[todo.id];
     if (index == null) return;
     final before = _todos[index];
+    if (before.done != todo.done) unawaited(onDone?.call(before, todo, all));
     final dropped = [
       ...before.photos.where((p) => !todo.photos.contains(p)),
       if (before.cover.isNotEmpty && before.cover != todo.cover) before.cover,
@@ -145,12 +184,13 @@ class TodosController extends ChangeNotifier {
     TodosWidgetService.syncSoon(_todos);
     await LocalStore.writeTodo(todo);
     if (_remindsDifferently(before, todo)) await _notifications.scheduleTodo(todo);
-    if (dropped.isNotEmpty) await CoverStorage.forgetAll(dropped);
+    if (dropped.isNotEmpty && !keepImages) await CoverStorage.forgetAll(dropped);
   }
 
   static bool _remindsDifferently(Todo a, Todo b) =>
       a.date != b.date ||
       a.minutes != b.minutes ||
+      a.remindBefore != b.remindBefore ||
       a.done != b.done ||
       a.text != b.text;
 
@@ -167,7 +207,10 @@ class TodosController extends ChangeNotifier {
       doneAt: done ? DateTime.now() : null,
       clearDoneAt: !done,
     );
+    if (done) CheckSound.play();
+    final before = _todos[index];
     _todos[index] = updated;
+    unawaited(onDone?.call(before, updated, all));
     notifyListeners();
     TodosWidgetService.syncSoon(_todos);
     await LocalStore.writeTodo(updated);
@@ -178,9 +221,11 @@ class TodosController extends ChangeNotifier {
     final todo = _todos[index];
     final next = todo.nextTime(AppClock.today());
     final record = todo.doneRecord(const Uuid().v4(), DateTime.now());
+    CheckSound.play();
     _todos[index] = next;
     _todos.add(record);
     notifyListeners();
+    unawaited(onDone?.call(null, record, all));
     TodosWidgetService.syncSoon(_todos);
     await LocalStore.writeTodo(next);
     await LocalStore.writeTodo(record);
@@ -265,8 +310,54 @@ class TodosController extends ChangeNotifier {
 
   List<Todo> dueOn(DateTime day) => _counts.days[day.epochDay] ?? const [];
 
-  Future<void> clearCompleted() async {
-    final done = _todos.where((t) => t.done).toList();
+  List<Todo> plannedOn(DateTime day) {
+    final exact = dueOn(day);
+    final today = AppClock.today();
+    final target = day.atMidnight;
+    if (!target.isAfter(today)) return exact;
+    final ahead = <Todo>[];
+    for (final todo in _todos) {
+      if (todo.done || !todo.repeats || !todo.due!.isBefore(target)) continue;
+      var shadow = todo;
+      for (var guard = 0; guard < 400 && shadow.repeats; guard++) {
+        final at = shadow.due!.isBefore(today) ? today : shadow.due!;
+        shadow = shadow.nextTime(at);
+        final next = shadow.due!;
+        if (!next.isBefore(target)) {
+          if (next.epochDay == target.epochDay) ahead.add(shadow);
+          break;
+        }
+      }
+    }
+    return ahead.isEmpty ? exact : [...exact, ...ahead];
+  }
+
+  Map<int, bool> plannedDays(DateTime first, int days) {
+    final from = first.atMidnight;
+    final end = from.addDays(days);
+    final today = AppClock.today();
+    final marks = <int, bool>{};
+    for (var i = 0; i < days; i++) {
+      final day = from.addDays(i);
+      final due = dueOn(day);
+      if (due.isNotEmpty) marks[day.epochDay] = due.any((todo) => !todo.done);
+    }
+    for (final todo in _todos) {
+      if (todo.done || !todo.repeats) continue;
+      var shadow = todo;
+      for (var guard = 0; guard < 400 && shadow.repeats; guard++) {
+        final at = shadow.due!.isBefore(today) ? today : shadow.due!;
+        shadow = shadow.nextTime(at);
+        final next = shadow.due!;
+        if (!next.isBefore(end)) break;
+        if (next.isAfter(today) && !next.isBefore(from)) marks[next.epochDay] = true;
+      }
+    }
+    return marks;
+  }
+
+  Future<void> clearCompleted(Set<String> ids) async {
+    final done = _todos.where((t) => t.done && ids.contains(t.id)).toList();
     if (done.isEmpty) return;
     final photos = [
       for (final todo in done) ...[
@@ -274,7 +365,7 @@ class TodosController extends ChangeNotifier {
         if (todo.cover.isNotEmpty) todo.cover,
       ],
     ];
-    _todos.removeWhere((t) => t.done);
+    _todos.removeWhere(done.contains);
     notifyListeners();
     TodosWidgetService.syncSoon(_todos);
     await LocalStore.removeTodos(done.map((t) => t.id));

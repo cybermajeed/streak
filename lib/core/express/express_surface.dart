@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:streak/core/widgets/setting_info.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/express/express_motion.dart';
 import 'package:streak/core/express/express_type.dart';
@@ -187,11 +188,12 @@ class ExpressTile extends StatelessWidget {
     final scheme = context.colors;
     final accent = tint ?? scheme.primary;
     final radius = ExpressSlot.of(context, BorderRadius.circular(20));
-    final stacked = stackedValue(context, value);
     final bare = bareRows(context);
+    final stacked = _stacked(context, bare);
+    final brief = BriefRows.on(context);
 
     return ExpressSquish(
-      onTap: onTap,
+      onTap: brief ? SheetNote.wrap(subtitle, onTap) : onTap,
       child: Container(
         decoration: BoxDecoration(
           color: expressSurface(context),
@@ -225,7 +227,7 @@ class ExpressTile extends StatelessWidget {
                       color: scheme.onSurface,
                     ),
                   ),
-                  if (subtitle != null)
+                  if (subtitle != null && !brief)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
@@ -273,6 +275,23 @@ class ExpressTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  bool _stacked(BuildContext context, bool bare) {
+    final value = this.value;
+    if (value == null) return false;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: ExpressType.headline.at(14.5, weight: 800),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final width = MediaQuery.sizeOf(context).width.clamp(0.0, 760.0);
+    final room = width - 72 - (bare ? 0 : 54);
+    return painter.width > room * 0.5;
   }
 }
 

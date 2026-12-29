@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/express/express_button.dart';
 import 'package:streak/core/extensions/color_extensions.dart';
-import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/minimal/minimal_kit.dart';
 import 'package:streak/core/routing/app_navigator.dart';
@@ -37,7 +37,10 @@ class FocusSetupPage extends StatefulWidget {
   State<FocusSetupPage> createState() => _FocusSetupPageState();
 }
 
-class _FocusSetupPageState extends State<FocusSetupPage> {
+class _FocusSetupPageState extends State<FocusSetupPage> with ShortcutHost {
+  @override
+  Map<AppShortcut, VoidCallback> get shortcuts => {AppShortcut.confirm: _start};
+
   late String _habitId = widget.habitId ?? '';
   String _label = '';
   int _minutes = 25;
@@ -170,24 +173,11 @@ class _FocusSetupPageState extends State<FocusSetupPage> {
   Future<void> _openHabits(List<Habit> habits) async {
     final id = await showFocusHabitPicker(
       context,
-      habits: _focusOrder(habits),
+      habits: focusOrder(habits),
       selectedId: _habitId,
     );
     if (id == null || !mounted) return;
     _choose(context.read<HabitsController>().byId(id));
-  }
-
-  List<Habit> _focusOrder(List<Habit> habits) {
-    final today = AppClock.now();
-    int rank(Habit habit) {
-      final focused = habit.isTimeAmount || habit.focusOnly;
-      final done = habit.isCompletedOn(today);
-      return (focused ? 0 : 2) + (done ? 1 : 0);
-    }
-
-    return [
-      for (var r = 0; r < 4; r++) ...habits.where((h) => rank(h) == r),
-    ];
   }
 
   List<Habit?> _quick(List<Habit> habits) {
@@ -201,7 +191,7 @@ class _FocusSetupPageState extends State<FocusSetupPage> {
       if (habit == null || !seen.add(habit.id)) continue;
       picked.add(habit);
     }
-    for (final habit in _focusOrder(habits)) {
+    for (final habit in focusOrder(habits)) {
       if (picked.length >= 3) break;
       if (seen.add(habit.id)) picked.add(habit);
     }
@@ -323,7 +313,7 @@ class _FocusSetupPageState extends State<FocusSetupPage> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: express ? 60 : null,
+        toolbarHeight: express ? 60 : (minimal ? 52 : null),
         leadingWidth: express ? 68 : null,
         leading: express
             ? Padding(
@@ -363,12 +353,12 @@ class _FocusSetupPageState extends State<FocusSetupPage> {
             : [
                 IconButton(
                   tooltip: context.l10n.focus_stats,
-                  icon: const Icon(LucideIcons.chartColumn),
+                  icon: Icon(LucideIcons.chartColumn, size: minimal ? 20 : null),
                   onPressed: () => AppNavigator.push(const FocusStatsPage()),
                 ),
                 IconButton(
                   tooltip: context.l10n.focus_history,
-                  icon: const Icon(LucideIcons.history),
+                  icon: Icon(LucideIcons.history, size: minimal ? 20 : null),
                   onPressed: () => AppNavigator.push(const FocusHistoryPage()),
                 ),
               ],
@@ -466,7 +456,7 @@ class _FocusSetupPageState extends State<FocusSetupPage> {
               right: 0,
               bottom: 0,
               child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: EdgeInsets.fromLTRB(side, 0, side, 12),
               child: Entrance(
                 delay: _entrance + const Duration(milliseconds: 120),
                 child: express

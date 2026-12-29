@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
@@ -6,6 +7,7 @@ import 'package:streak/core/express/express_shapes.dart';
 import 'package:streak/core/express/express_switch.dart';
 import 'package:streak/core/i18n/date_labels.dart';
 import 'package:streak/core/i18n/l10n.dart';
+import 'package:streak/core/widgets/number_keypad_dialog.dart';
 import 'package:streak/core/widgets/sheet_type.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
@@ -14,7 +16,8 @@ import 'package:streak/features/settings/state/settings_controller.dart';
 
 String vacationSummary(BuildContext context, Habit habit) {
   if (habit.isOnVacation) return context.l10n.paused;
-  final days = [...habit.restDays]..sort();
+  final days = [...habit.restDays]
+    ..sort((a, b) => (a - Habit.weekStart + 7) % 7 - (b - Habit.weekStart + 7) % 7);
   if (days.isEmpty) return context.l10n.off;
   final labels = WeekdayLabels.shortMonFirst(
     Localizations.localeOf(context).languageCode,
@@ -90,6 +93,47 @@ class _VacationSheet extends StatelessWidget {
               on ? context.l10n.vacation_on_desc : context.l10n.vacation_off_desc,
               style: sheetBodyStyle(context, size: 13),
             ),
+            if (on && habit.vacationEnd != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                context.l10n.vacation_until(
+                  DateFormat.MMMEd(context.l10n.localeName)
+                      .format(habit.vacationEnd!),
+                ),
+                style: sheetHeadingStyle(context, size: 13, color: accent),
+              ),
+            ],
+            if (!on) ...[
+              const SizedBox(height: 14),
+              Text(
+                context.l10n.vacation_for,
+                style: sheetHeadingStyle(context, size: 13),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final days in const [1, 3, 7, 14])
+                    CompactPill(
+                      label: days == 1
+                          ? context.l10n.today
+                          : context.l10n.count_days(days),
+                      selected: false,
+                      color: accent,
+                      onTap: () => context
+                          .read<HabitsController>()
+                          .setVacation(habit.id, true, days: days),
+                    ),
+                  CompactPill(
+                    label: context.l10n.snooze_custom,
+                    selected: false,
+                    color: accent,
+                    onTap: () => _pickDays(context, habit),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 22),
             Text(
               context.l10n.rest_days,
@@ -115,6 +159,19 @@ class _VacationSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _pickDays(BuildContext context, Habit habit) async {
+    final habits = context.read<HabitsController>();
+    final days = await showNumberKeypadDialog(
+      context,
+      title: context.l10n.vacation_mode,
+      value: 0,
+      unit: context.l10n.days,
+      accent: context.tokens.info,
+    );
+    if (days == null || days < 1) return;
+    await habits.setVacation(habit.id, true, days: days.round().clamp(1, 365));
   }
 
   void _setVacation(BuildContext context, Habit habit, bool value) {

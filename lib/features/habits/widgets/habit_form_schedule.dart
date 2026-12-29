@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:intl/intl.dart';
 import 'package:streak/app/theme/app_tokens.dart';
+import 'package:provider/provider.dart';
+import 'package:streak/core/express/express_surface.dart';
 import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/i18n/date_labels.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/widgets/hold_repeat_button.dart';
 import 'package:streak/features/habits/data/habit.dart';
+import 'package:streak/features/settings/state/settings_controller.dart';
 
 class IntervalSelector extends StatelessWidget {
   const IntervalSelector({
@@ -121,7 +124,7 @@ class IntervalSelector extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: List.generate(7, (i) {
-              final day = i + 1;
+              final day = (Habit.weekStart - 1 + i) % 7 + 1;
               final active = weekdays.contains(day);
               return Expanded(
                 child: Padding(
@@ -147,8 +150,9 @@ class IntervalSelector extends StatelessWidget {
                         ),
                         child: Center(
                           child: Text(
-                            WeekdayLabels.shortMonFirst(
+                            WeekdayLabels.shortFrom(
                               Localizations.localeOf(context).languageCode,
+                              Habit.weekStart,
                             )[i],
                             style: TextStyle(
                               color: active
@@ -230,18 +234,23 @@ class ScheduleStartRow extends StatelessWidget {
     super.key,
     required this.start,
     required this.onChanged,
+    this.since = false,
+    this.compact = false,
   });
 
   final DateTime start;
   final ValueChanged<DateTime> onChanged;
+  final bool since;
+  final bool compact;
 
   Future<void> _pick(BuildContext context) async {
     final today = AppClock.today();
+    final first = DateTime(today.year - (since ? 30 : 1));
     final picked = await showDatePicker(
       context: context,
       initialDate: start,
-      firstDate: DateTime(today.year - 1),
-      lastDate: DateTime(today.year + 1, 12, 31),
+      firstDate: start.isBefore(first) ? start : first,
+      lastDate: since ? today : DateTime(today.year + 1, 12, 31),
     );
     if (picked != null) onChanged(picked);
   }
@@ -249,22 +258,28 @@ class ScheduleStartRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colors;
+    final card = since && context.watch<SettingsController>().isExpressStyle;
     final locale = Localizations.localeOf(context).toString();
     return Semantics(
       button: true,
       child: GestureDetector(
         onTap: () => _pick(context),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          padding: compact
+              ? const EdgeInsets.fromLTRB(14, 13, 14, 13)
+              : const EdgeInsets.fromLTRB(16, 14, 14, 14),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(16),
+            color: card
+                ? expressSurface(context)
+                : scheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(card ? 24 : (compact ? 13 : 16)),
+            border: card ? expressHairline(context) : null,
           ),
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  context.l10n.sched_start,
+                  since ? context.l10n.avoid_since : context.l10n.sched_start,
                   style: TextStyle(
                     color: scheme.onSurface,
                     fontWeight: FontWeight.w600,

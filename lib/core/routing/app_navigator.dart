@@ -16,6 +16,8 @@ class AppNavigator {
 
   static final paneItem = ValueNotifier<String?>(null);
 
+  static final paneOpen = ValueNotifier<bool>(false);
+
   static NavigatorState? get _pane {
     final root = key.currentState;
     if (root == null || root.canPop()) return null;
@@ -65,6 +67,14 @@ class AppNavigator {
     }
     final pane = paneKey.currentState;
     if (pane != null && pane.canPop()) pane.pop<T>(result);
+  }
+
+  static void close<T>(BuildContext context, [T? result]) {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    final navigator = Navigator.of(context);
+    if (!route.isCurrent) navigator.popUntil((other) => other == route);
+    navigator.pop<T>(result);
   }
 
   static void clearPane() {

@@ -7,6 +7,7 @@ import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/extensions/inset_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/minimal/minimal_kit.dart';
+import 'package:streak/core/minimal/minimal_type.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/core/widgets/app_empty_state.dart';
 import 'package:streak/features/focus/data/focus_session.dart';
@@ -14,6 +15,7 @@ import 'package:streak/features/focus/data/focus_stats.dart';
 import 'package:streak/features/focus/pages/focus_history_page.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/focus/widgets/focus_insights.dart';
+import 'package:streak/core/widgets/period_nav.dart';
 import 'package:streak/features/focus/widgets/focus_period_bar.dart';
 import 'package:streak/features/focus/widgets/focus_range_bars.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
@@ -41,14 +43,16 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
     final accent = habit?.color.shownIn(context) ?? context.colors.primary;
     final title = habit?.name ?? context.l10n.focus_stats;
 
-    final stats = FocusStats.compute(
+    final weekStart = context.watch<SettingsController>().weekStart;
+    FocusStats statsAt(int offset) => FocusStats.compute(
       sessions: focus.sessions,
       range: _range,
-      offset: _offset,
+      offset: offset,
       now: AppClock.now(),
-      weekStart: context.watch<SettingsController>().weekStart,
+      weekStart: weekStart,
       habitId: widget.habitId,
     );
+    final stats = statsAt(_offset);
 
     final ranked = [
       for (final entry in stats.perHabit.entries)
@@ -59,7 +63,7 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
         ),
     ]..sort((a, b) => b.seconds.compareTo(a.seconds));
 
-    final muted = TextStyle(fontSize: 13, color: context.tokens.muted);
+    final muted = MinimalType.body(13, color: context.tokens.muted);
 
     return Scaffold(
       appBar: AppBar(
@@ -142,7 +146,7 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
                         }),
                       ),
                       child: MinimalCard(
-                        padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+                        padding: const EdgeInsets.fromLTRB(10, 18, 10, 10),
                         child: Column(
                           children: [
                             FocusPeriodBar(
@@ -154,13 +158,21 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
                                   setState(() => _offset = value),
                             ),
                             const SizedBox(height: 14),
-                            FocusRangeBars(
-                              stats: stats,
-                              range: _range,
-                              color: accent,
-                              stacks: widget.habitId == null
-                                  ? focusStacks(context, stats, accent)
-                                  : null,
+                            PeriodSwipe(
+                              key: ValueKey(_range),
+                              offset: _offset,
+                              onOffset: (value) => setState(() => _offset = value),
+                              builder: (offset) {
+                                final shown = offset == _offset ? stats : statsAt(offset);
+                                return FocusRangeBars(
+                                  stats: shown,
+                                  range: _range,
+                                  color: accent,
+                                  stacks: widget.habitId == null
+                                      ? focusStacks(context, shown, accent)
+                                      : null,
+                                );
+                              },
                             ),
                             if (focusChangeLine(context, stats)
                                 case final change?) ...[
@@ -177,9 +189,9 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
                         child: MinimalCard(
                           child: FocusPlanFacts(
                             stats: stats,
-                            headline: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                            headline: MinimalType.title(
+                              16,
+                              weight: 700,
                               color: context.colors.onSurface,
                             ),
                             body: muted,
@@ -212,7 +224,7 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
                       MinimalSection(
                         title: context.l10n.focus_by_weekday,
                         child: MinimalCard(
-                          padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
+                          padding: const EdgeInsets.fromLTRB(10, 18, 10, 10),
                           child: FocusWeekdayBars(stats: stats, color: accent),
                         ),
                       ),
@@ -226,7 +238,7 @@ class _MinimalFocusStatsPageState extends State<MinimalFocusStatsPage> {
                     if (widget.habitId == null && ranked.length > 1)
                       MinimalSection(
                         title: context.l10n.by_habit,
-                        gap: 0,
+                        gap: stats.perLabel.isEmpty ? 0 : 26,
                         child: MinimalList(
                           children: [
                             for (var i = 0; i < ranked.length; i++)

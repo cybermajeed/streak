@@ -18,6 +18,8 @@ object FocusBridge {
 
     private var channel: MethodChannel? = null
 
+    val attached: Boolean get() = channel != null
+
     fun attach(context: Context, methodChannel: MethodChannel) {
         channel = methodChannel
         methodChannel.setMethodCallHandler { call, result ->
@@ -42,6 +44,10 @@ object FocusBridge {
             }
             "hide" -> {
                 FocusService.hide(context)
+                result.success(true)
+            }
+            "vibrate" -> {
+                FocusVibration.run(context, call.argument<Boolean>("trial") ?: false)
                 result.success(true)
             }
             "drain" -> result.success(drain(context))

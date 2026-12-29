@@ -13,8 +13,7 @@ object WidgetPayload {
     const val EARLIER = 2
     private const val SPAN = WEEK + TODAY
 
-    fun todayKey(context: Context): String =
-        raw(context)?.optString("todayKey").orEmpty().ifEmpty { systemDayKey() }
+    fun todayKey(context: Context): String = systemDayKey(dayCutoff(context))
 
     fun dayCutoff(context: Context): Int =
         (raw(context)?.optInt("dayCutoff", 0) ?: 0).coerceIn(0, 6)
@@ -91,7 +90,9 @@ object WidgetPayload {
             val share = habit.optInt("weight", 1).coerceAtLeast(1)
             due++
             weight += share
-            if (completions?.optBoolean(today, false) == true) {
+            if (completions?.optBoolean(today, false) == true ||
+                habit.optJSONArray("covered")?.optBoolean(today, false) == true
+            ) {
                 done++
                 doneWeight += share
             }
@@ -156,6 +157,8 @@ object WidgetPayload {
             val completions = slice(habit.optJSONArray("completions"), start)
             habit.put("completions", completions)
             habit.put("counts", slice(habit.optJSONArray("counts"), start))
+            val covered = slice(habit.optJSONArray("covered"), start)
+            habit.put("covered", covered)
             if (scheduled != null) habit.put("scheduled", slice(scheduled, start))
 
             if (habit.optBoolean("tracking", false)) continue
@@ -166,7 +169,7 @@ object WidgetPayload {
             scheduling = true
             if (scheduled.optBoolean(end, false)) {
                 due++
-                if (completions.optBoolean(TODAY, false)) doneToday++
+                if (completions.optBoolean(TODAY, false) || covered.optBoolean(TODAY, false)) doneToday++
             }
         }
 
@@ -175,6 +178,7 @@ object WidgetPayload {
             summary.put("total", due)
             summary.put("doneToday", doneToday)
             summary.put("weekDone", weekDone)
+            if (end > TODAY) summary.remove("ratio")
             root.put("summary", summary)
         }
         return root

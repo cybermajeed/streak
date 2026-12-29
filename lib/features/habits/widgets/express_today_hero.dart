@@ -15,6 +15,7 @@ import 'package:streak/features/habits/widgets/daily_quote.dart';
 import 'package:streak/features/habits/widgets/habit_heatmap.dart';
 import 'package:streak/features/habits/widgets/today_filter_sheet.dart';
 import 'package:streak/features/habits/widgets/today_intro.dart';
+import 'package:streak/features/habits/widgets/today_tiles.dart';
 
 class ExpressTodayHero extends StatelessWidget {
   const ExpressTodayHero({
@@ -70,16 +71,19 @@ class ExpressTodayHero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
                     _greeting(context),
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: ExpressType.display.at(
                       27,
                       height: 1.05,
                       spacing: -0.2,
                       color: scheme.onSurface,
                     ),
+                  ),
                   ),
                   Text(
                     _date(context),
@@ -94,7 +98,10 @@ class ExpressTodayHero extends StatelessWidget {
             ),
             if (showProgress) ...[
             const SizedBox(width: 12),
-            _CountLine(done: done, total: total),
+            Transform.translate(
+              offset: const Offset(0, 3),
+              child: _CountLine(done: done, total: total),
+            ),
             ],
           ],
         ),
@@ -170,7 +177,25 @@ class _PulseLabelState extends State<_PulseLabel>
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _beat();
+  }
+
+  @override
+  void didUpdateWidget(_PulseLabel old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) _beat();
+  }
+
+  void _beat() {
+    _pulse.repeat(reverse: true, count: 4).whenCompleteOrCancel(() {
+      if (mounted && !_pulse.isAnimating) _pulse.animateTo(1);
+    });
+  }
 
   @override
   void dispose() {
@@ -320,6 +345,7 @@ class ExpressTodayHeader extends StatelessWidget {
     required this.filtered,
     required this.onFilter,
     required this.allDone,
+    this.noMatch = false,
   });
 
   final List<Habit> habits;
@@ -336,9 +362,80 @@ class ExpressTodayHeader extends StatelessWidget {
   final bool filtered;
   final VoidCallback onFilter;
   final bool allDone;
+  final bool noMatch;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      TodayHeaderSwitch(wide: _wide(context), narrow: _narrow(context));
+
+  Widget _wide(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExpressTodayHero(
+          habits: habits,
+          done: done,
+          total: total,
+          ratio: ratio,
+          showProgress: showProgress,
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            if (showModes) ...[
+              SizedBox(
+                width: 380,
+                child: ExpressTabs(
+                  labels: [
+                    context.l10n.week,
+                    context.l10n.month,
+                    context.l10n.year,
+                  ],
+                  index: mode.index.clamp(0, 2),
+                  onChanged: (i) => onMode(HeatmapMode.values[i]),
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
+            Expanded(
+              child: ExpressChipBar(
+                children: [
+                  if (categories.isNotEmpty)
+                    ExpressChip(
+                      label: context.l10n.all,
+                      active: category == null,
+                      onTap: () => onCategory(null),
+                      onLongPress: () => showCategoryOrderSheet(context),
+                    ),
+                  for (final name in categories)
+                    ExpressChip(
+                      label: context.categoryLabel(name),
+                      active: category == name,
+                      onTap: () => onCategory(name),
+                      onLongPress: () => showCategoryOrderSheet(context),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Semantics(
+              label: context.l10n.today_filter,
+              child: ExpressChip(
+                label: '',
+                icon: LucideIcons.listFilter,
+                active: filtered,
+                onTap: onFilter,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (allDone || noMatch) TodayAllDone(noMatch: noMatch),
+      ],
+    );
+  }
+
+  Widget _narrow(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -395,7 +492,7 @@ class ExpressTodayHeader extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        if (allDone) const TodayAllDone(),
+        if (allDone || noMatch) TodayAllDone(noMatch: noMatch),
       ],
     );
   }

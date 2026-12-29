@@ -15,6 +15,7 @@ import 'package:streak/features/focus/pages/focus_history_page.dart';
 import 'package:streak/features/focus/pages/minimal_focus_stats_page.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/focus/widgets/focus_insights.dart';
+import 'package:streak/core/widgets/period_nav.dart';
 import 'package:streak/features/focus/widgets/focus_period_bar.dart';
 import 'package:streak/features/focus/widgets/focus_range_bars.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
@@ -68,14 +69,15 @@ class _FocusStatsPageState extends State<FocusStatsPage> {
     final habit = widget.habitId == null ? null : habits.byId(widget.habitId!);
     final accent = habit?.color.shownIn(context) ?? context.colors.primary;
 
-    final stats = FocusStats.compute(
+    FocusStats statsAt(int offset) => FocusStats.compute(
       sessions: focus.sessions,
       range: _range,
       now: AppClock.now(),
       weekStart: settings.weekStart,
       habitId: widget.habitId,
-      offset: _offset,
+      offset: offset,
     );
+    final stats = statsAt(_offset);
 
     final title = habit?.name ?? context.l10n.focus_stats;
     final body = stats.sessionCount == 0
@@ -180,13 +182,21 @@ class _FocusStatsPageState extends State<FocusStatsPage> {
                           onOffset: (value) => setState(() => _offset = value),
                         ),
                         const SizedBox(height: 14),
-                        FocusRangeBars(
-                          stats: stats,
-                          range: _range,
-                          color: accent,
-                          stacks: widget.habitId == null
-                              ? focusStacks(context, stats, accent)
-                              : null,
+                        PeriodSwipe(
+                          key: ValueKey(_range),
+                          offset: _offset,
+                          onOffset: (value) => setState(() => _offset = value),
+                          builder: (offset) {
+                            final shown = offset == _offset ? stats : statsAt(offset);
+                            return FocusRangeBars(
+                              stats: shown,
+                              range: _range,
+                              color: accent,
+                              stacks: widget.habitId == null
+                                  ? focusStacks(context, shown, accent)
+                                  : null,
+                            );
+                          },
                         ),
                         if (focusChangeLine(context, stats) case final change?) ...[
                           const SizedBox(height: 10),

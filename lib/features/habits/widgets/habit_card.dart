@@ -11,6 +11,7 @@ import 'package:streak/core/extensions/color_extensions.dart';
 import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/icons/habit_glyph.dart';
+import 'package:streak/features/habits/widgets/scale_faces.dart';
 import 'package:streak/features/habits/widgets/relapse_dialog.dart';
 import 'package:streak/core/widgets/cover_image.dart';
 import 'package:streak/core/widgets/scrolling_text.dart';
@@ -27,6 +28,7 @@ import 'package:streak/features/habits/widgets/focus_only_dialog.dart';
 import 'package:streak/features/habits/widgets/unscheduled_day_dialog.dart';
 import 'package:streak/features/habits/widgets/water_cup.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
+import 'package:streak/core/widgets/flame_mark.dart';
 import 'package:streak/app/theme/app_theme.dart';
 import 'package:streak/core/widgets/glass.dart';
 
@@ -58,6 +60,7 @@ class HabitCard extends StatelessWidget {
     final circleCheck = settings.isCircleCheck;
     final hasCover = CoverImage.exists(habit.coverPath);
     final compact = settings.compactCards;
+    final bare = hasCover && habit.bareIcon;
     final corners = this.corners ?? BorderRadius.circular(24);
 
     return _HoverRing(
@@ -89,6 +92,7 @@ class HabitCard extends StatelessWidget {
                   child: CoverImage(
                     path: habit.coverPath,
                     clarity: habit.coverClarity,
+                    spot: habit.coverSpot,
                   ),
                 ),
                 Positioned.fill(
@@ -110,14 +114,15 @@ class HabitCard extends StatelessWidget {
                         Container(
                           width: compact ? 34 : 46,
                           height: compact ? 34 : 46,
-                          decoration: BoxDecoration(
+                          decoration: bare ? null : BoxDecoration(
                             color: habit.color.shownIn(context).withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(compact ? 11 : 14),
                           ),
                           child: HabitGlyph(
                             glyph: habit.icon,
                             color: habit.color.shownIn(context),
-                            size: compact ? 18 : 24,
+                            size: bare ? (compact ? 23 : 31) : (compact ? 18 : 24),
+                            shadows: bare ? bareGlyphShadows : null,
                           ),
                         ),
                         SizedBox(width: compact ? 11 : 14),
@@ -388,7 +393,7 @@ class _AmountLabel extends StatelessWidget {
         ? ''
         : ' ${habit.unitLabel}';
     return Text(
-      habit.hasGoal
+      habit.hasGoal && !habit.isScale
           ? '·  ${habit.amountText(count)}/'
               '${habit.amountText(habit.perDayTarget)}$unit'
           : '·  ${habit.amountText(count)}$unit',
@@ -396,7 +401,9 @@ class _AmountLabel extends StatelessWidget {
         fontSize: 13,
         fontWeight: FontWeight.w700,
         color: progress.reachedGoal
-            ? progress.solidColor(habit.color.shownIn(context))
+            ? habit.isScale
+                ? habit.color.shownIn(context)
+                : progress.solidColor(habit.color.shownIn(context))
             : context.tokens.muted,
       ),
     );
@@ -530,6 +537,18 @@ class _ActionButton extends StatelessWidget {
               ratio: ratio.clamp(0.0, 1.0),
               done: doneToday,
               onTap: addProgress,
+              onLongPress: addCustom,
+            );
+          case QuantKind.scale:
+            final level = scaleLevelOf(count);
+            final empty = context.tokens.muted.withValues(alpha: 0.6);
+            return _ArtButton(
+              size: const Size(34, 34),
+              painter: (_) => ScaleFacePainter(level: level, empty: empty),
+              color: level > 0 ? scaleColor(level) : empty,
+              ratio: level > 0 ? 1 : 0,
+              done: false,
+              onTap: addCustom,
               onLongPress: addCustom,
             );
           case QuantKind.generic:
@@ -678,6 +697,7 @@ class _TodayButtonState extends State<_TodayButton>
 
   @override
   Widget build(BuildContext context) {
+    final flame = context.watch<SettingsController>().isFlameCheck;
     return GestureDetector(
       onTap: widget.onTap,
       child: AnimatedBuilder(
@@ -687,7 +707,18 @@ class _TodayButtonState extends State<_TodayButton>
           final scale = 1 + 0.18 * (t < 0.5 ? t * 2 : (1 - t) * 2);
           return Transform.scale(scale: scale, child: child);
         },
-        child: AnimatedContainer(
+        child: flame
+            ? SizedBox.square(
+                dimension: 44,
+                child: Center(
+                  child: FlameMark(
+                    lit: widget.done,
+                    color: widget.color,
+                    size: 40,
+                  ),
+                ),
+              )
+            : AnimatedContainer(
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
           width: 44,

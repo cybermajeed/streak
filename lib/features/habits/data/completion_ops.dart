@@ -29,7 +29,7 @@ class CompletionOps {
       completions[date.dayKey] = Completion(
         date: date.dayKey,
         count: habit.kind == HabitKind.quantitative
-            ? (habit.perDayTarget <= 0 ? 1 : habit.perDayTarget)
+            ? (habit.goalOn(date) <= 0 ? 1 : habit.goalOn(date))
             : 1,
         hour: AppClock.wallNow().hour,
         minute: AppClock.wallNow().minute,
@@ -214,7 +214,7 @@ class CompletionOps {
     DateTime date,
     double delta,
   ) {
-    if (_isFuture(date)) return habit.completions;
+    if (_isFuture(date) || delta == 0) return habit.completions;
     final completions = {...habit.completions};
     final previous = completions[date.dayKey];
     final next = roundAmount((previous?.count ?? 0) + delta);

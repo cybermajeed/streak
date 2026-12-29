@@ -58,10 +58,11 @@ class _ExpressTabsState extends State<ExpressTabs>
     final scheme = context.colors;
     final count = widget.labels.length;
     final inner = widget.height - 8;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return LayoutBuilder(
       builder: (context, box) {
-        final slot = box.maxWidth / count;
+        final slot = (box.maxWidth - 10) / count;
         return Container(
           height: widget.height,
           padding: const EdgeInsets.all(4),
@@ -81,10 +82,10 @@ class _ExpressTabsState extends State<ExpressTabs>
                   final width = slot * (1 + wobble);
                   final left = (_position * slot - slot * wobble / 2).clamp(
                     0.0,
-                    box.maxWidth - 8 - width,
+                    box.maxWidth - 10 - width,
                   );
                   return Transform.translate(
-                    offset: Offset(left, 0),
+                    offset: Offset(rtl ? -left : left, 0),
                     child: Container(
                       width: width,
                       height: inner,

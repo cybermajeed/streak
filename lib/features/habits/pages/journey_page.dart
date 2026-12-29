@@ -55,7 +55,11 @@ class JourneyPage extends StatelessWidget {
               message: context.l10n.journey_empty_sub,
             )
           : GridView.builder(
-              padding: context.pagePadding(14, 14, 14, 28),
+              padding: minimal
+                  ? context.pagePadding(20, 0, 20, 28)
+                  : express
+                  ? context.pagePadding(18, 0, 18, 28)
+                  : context.pagePadding(16, 8, 16, 28),
               gridDelegate:
                   const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,
@@ -119,7 +123,14 @@ class _Thumb extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: exists
-                ? Image.file(File(shot.path), fit: BoxFit.cover)
+                ? Image.file(
+                    File(shot.path),
+                    fit: BoxFit.cover,
+                    cacheWidth: (MediaQuery.sizeOf(context).width /
+                            3 *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                  )
                 : Icon(
                     LucideIcons.imageOff,
                     size: 18,

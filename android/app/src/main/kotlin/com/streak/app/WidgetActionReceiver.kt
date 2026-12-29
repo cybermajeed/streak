@@ -11,6 +11,23 @@ import kotlinx.coroutines.launch
 class WidgetActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == WidgetScroll.ACTION) {
+            val id = intent.getIntExtra(EXTRA_WIDGET_ID, -1)
+            if (intent.getBooleanExtra(WidgetScroll.EXTRA_WRAP, false)) WidgetScroll.turn(
+                context,
+                id,
+                intent.getIntExtra(WidgetScroll.EXTRA_DIR, 1),
+                intent.getIntExtra(WidgetScroll.EXTRA_TOTAL, 0),
+            ) else WidgetScroll.move(
+                context,
+                id,
+                intent.getIntExtra(WidgetScroll.EXTRA_DIR, 1),
+                intent.getIntExtra(WidgetScroll.EXTRA_PER, 1),
+                intent.getIntExtra(WidgetScroll.EXTRA_TOTAL, 0),
+            )
+            repaintGlance(context)
+            return
+        }
         if (intent.action == ACTION_TOGGLE_TODO) {
             toggleTodo(context, intent)
             return
@@ -54,6 +71,10 @@ class WidgetActionReceiver : BroadcastReceiver() {
 
     private fun toggleTodo(context: Context, intent: Intent) {
         val todoId = intent.getStringExtra(EXTRA_TODO_ID) ?: return
+        if (TodosPayload.needsFocus(context, todoId)) {
+            openTodos(context)
+            return
+        }
         if (TodosPayload.toggleDone(context, todoId)) repaintGlance(context)
         WidgetActionWorker.enqueue(context, "streak://toggleTodo?todoId=$todoId")
     }
@@ -74,6 +95,14 @@ class WidgetActionReceiver : BroadcastReceiver() {
         context.startActivity(intent)
     }
 
+    private fun openTodos(context: Context) {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_OPEN_PAGE, "todos")
+        }
+        context.startActivity(intent)
+    }
+
     private fun startFocus(context: Context, habitId: String) {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -83,13 +112,11 @@ class WidgetActionReceiver : BroadcastReceiver() {
     }
 
     private fun repaintGlance(context: Context) {
-        val pending = goAsync()
+        val app = context.applicationContext
         CoroutineScope(Dispatchers.Main).launch {
             try {
-                GlanceWidgets.updateAll(context)
+                GlanceWidgets.updateAll(app)
             } catch (e: Exception) {
-            } finally {
-                GlanceWidgets.release(pending)
             }
         }
     }

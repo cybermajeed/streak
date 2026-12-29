@@ -7,6 +7,7 @@ import 'package:streak/core/widgets/app_confirm_dialog.dart';
 import 'package:streak/core/widgets/app_text_field.dart';
 import 'package:streak/core/widgets/sheet_type.dart';
 import 'package:streak/features/habits/data/category.dart';
+import 'package:streak/features/habits/widgets/color_picker.dart';
 import 'package:streak/features/todos/data/todo_tag.dart';
 import 'package:streak/features/todos/state/todo_tags_controller.dart';
 import 'package:streak/features/todos/state/todos_controller.dart';
@@ -36,17 +37,29 @@ List<String> get todoIconNames => [
       ...CategoryIcons.names.where((name) => !todoIconLead.contains(name)),
     ];
 
+class _TagDraft {
+  TodoTag? tag;
+}
+
 Future<TodoTag?> showTodoTagEditor(
   BuildContext context, {
   TodoTag? initial,
   bool project = false,
-}) =>
-    showModalBottomSheet<TodoTag>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => _TagEditorSheet(initial: initial, project: project),
-    );
+}) async {
+  final draft = _TagDraft();
+  final result = await showModalBottomSheet<TodoTag>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _TagEditorSheet(
+      initial: initial,
+      project: project,
+      draft: draft,
+    ),
+  );
+  if (result != null || initial != null) return result;
+  return draft.tag;
+}
 
 Future<void> showTodoProjectPicker(
   BuildContext context, {
@@ -215,10 +228,15 @@ class _SheetHeading extends StatelessWidget {
 }
 
 class _TagEditorSheet extends StatefulWidget {
-  const _TagEditorSheet({this.initial, this.project = false});
+  const _TagEditorSheet({
+    this.initial,
+    this.project = false,
+    required this.draft,
+  });
 
   final TodoTag? initial;
   final bool project;
+  final _TagDraft draft;
 
   @override
   State<_TagEditorSheet> createState() => _TagEditorSheetState();
@@ -252,18 +270,26 @@ class _TagEditorSheetState extends State<_TagEditorSheet> {
     super.dispose();
   }
 
-  void _save() {
-    Navigator.of(context).pop(
-      TodoTag(
-        id: widget.initial?.id ?? const Uuid().v4(),
+  late final String _id = widget.initial?.id ?? const Uuid().v4();
+
+  TodoTag _build() => TodoTag(
+        id: _id,
         name: _name.text.trim(),
         color: _color,
         icon: _icon,
         order: widget.initial?.order ?? 0,
         kind: _project ? TodoTagKind.project : TodoTagKind.label,
-      ),
-    );
+      );
+
+  void _remember() => widget.draft.tag = _canSave ? _build() : null;
+
+  void _pick(VoidCallback change) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(change);
+    _remember();
   }
+
+  void _save() => Navigator.of(context).pop(_build());
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +322,10 @@ class _TagEditorSheetState extends State<_TagEditorSheet> {
                     ? context.l10n.todo_project_name
                     : context.l10n.todo_tag_name,
                 autofocus: widget.initial == null,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  setState(() {});
+                  _remember();
+                },
               ),
               const SizedBox(height: 18),
               Text(context.l10n.todo_tag_icon,
@@ -312,7 +341,7 @@ class _TagEditorSheetState extends State<_TagEditorSheet> {
                       selected: _icon == name,
                       label: name,
                       child: GestureDetector(
-                        onTap: () => setState(() => _icon = name),
+                        onTap: () => _pick(() => _icon = name),
                         child: Container(
                           width: 44,
                           height: 44,
@@ -338,22 +367,21 @@ class _TagEditorSheetState extends State<_TagEditorSheet> {
                     Semantics(
                       button: true,
                       child: GestureDetector(
-                        onTap: () => setState(() => _showAllIcons = true),
+                        onTap: () => _pick(() => _showAllIcons = true),
                         child: Container(
                           height: 44,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: context.colors.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
+                          child: Center(widthFactor: 1, child: Text(
                             context.l10n.see_more,
                             style: sheetLabelStyle(
                               context,
                               color: context.colors.primary,
                             ),
-                          ),
+                          )),
                         ),
                       ),
                     ),
@@ -363,33 +391,10 @@ class _TagEditorSheetState extends State<_TagEditorSheet> {
               Text(context.l10n.color,
                   style: sheetBodyStyle(context, size: 13)),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final color in todoTagPalette)
-                    Semantics(
-                      button: true,
-                      selected: _color.toARGB32() == color.toARGB32(),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _color = color),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: _color.toARGB32() == color.toARGB32()
-                                ? Border.all(
-                                    color: context.colors.onSurface,
-                                    width: 2.4,
-                                  )
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              ColorPicker(
+                selected: _color,
+                onSelected: (c) => _pick(() => _color = c),
+                palette: todoTagPalette,
               ),
               const SizedBox(height: 24),
               SizedBox(
@@ -434,7 +439,9 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
   late final List<String> _picked = [...widget.selected];
 
   void _toggle(String id) {
+    final tags = context.read<TodoTagsController>();
     setState(() {
+      _picked.removeWhere((tag) => tags.byId(tag) == null);
       _picked.contains(id) ? _picked.remove(id) : _picked.add(id);
     });
     widget.onChanged([..._picked]);
@@ -493,12 +500,14 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
                     onTap: _create,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                        horizontal: 12.8,
+                        vertical: 8.8,
                       ),
                       decoration: BoxDecoration(
                         color: context.colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(
+                          sheetStyle(context) == 2 ? 14 : 12,
+                        ),
                         border: Border.all(
                           color: context.colors.primary.withValues(alpha: 0.5),
                           width: 1.2,
@@ -563,7 +572,9 @@ class TodoTagChip extends StatelessWidget {
             color: selected
                 ? tag.color
                 : context.colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(
+              sheetStyle(context) == 2 ? (selected ? 20 : 14) : 12,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -712,10 +723,14 @@ class _PlainChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: outlined
+              ? const EdgeInsets.symmetric(horizontal: 12.8, vertical: 8.8)
+              : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: selected ? color : context.colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(
+              sheetStyle(context) == 2 ? (selected ? 20 : 14) : 12,
+            ),
             border: outlined
                 ? Border.all(color: color.withValues(alpha: 0.5), width: 1.2)
                 : null,

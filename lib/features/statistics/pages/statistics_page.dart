@@ -15,7 +15,6 @@ import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/pages/quant_stats_page.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
-
 import 'package:streak/features/habits/widgets/saved_money.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/statistics/data/habit_stats.dart';
@@ -51,7 +50,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
     super.dispose();
   }
 
-  ({List<Habit> habits, String? id, int year})? _statsKey;
+  ({List<Habit> habits, String? id, int year, bool weigh})? _statsKey;
   HabitStats _stats = HabitStats.empty;
 
   @visibleForTesting
@@ -59,7 +58,12 @@ class _StatisticsPageState extends State<StatisticsPage> {
 
   HabitStats _statsFor(List<Habit> scoped, List<Habit> all) {
     if (!TickerMode.valuesOf(context).enabled) return _stats;
-    final key = (habits: all, id: _habitId, year: _year);
+    final key = (
+      habits: all,
+      id: _habitId,
+      year: _year,
+      weigh: Habit.weighDifficulty,
+    );
     if (_statsKey != key) {
       _statsKey = key;
       if (HabitStats.isLight(scoped)) {
@@ -219,18 +223,18 @@ class _StatisticsPageState extends State<StatisticsPage> {
                 ),
               ),
               if (scoped.length == 1 && showsMoney(scoped.first)) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 StatReveal(child: SavedMoneyStats(habit: scoped.first)),
               ],
               if (scoped.length == 1 &&
                   scoped.first.kind == HabitKind.quantitative) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 StatReveal(child: QuantStatsRow(habit: scoped.first)),
               ],
               if (context.watch<SettingsController>().focusEnabled &&
                   context.select<FocusController, int>((f) => f.sessionCount) >
                       0) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 StatReveal(
                   child: _FocusStats(habitId: _habitId, accent: accent),
                 ),
@@ -243,7 +247,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                   color: accent,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               _TrendCard(stats: stats, color: accent),
               const SizedBox(height: 16),
               StatReveal(
@@ -331,7 +335,10 @@ class _StatisticsPageState extends State<StatisticsPage> {
         },
         ),
       ),
-          HeaderBlur(scrolled: _scrolled),
+          HeaderBlur(
+            scrolled: _scrolled,
+            height: MediaQuery.paddingOf(context).top + kToolbarHeight * 2 + 40,
+          ),
         ],
       ),
     );
@@ -398,7 +405,8 @@ class _RankingCardState extends State<_RankingCard> {
                 onPressed: () => setState(() => _expanded = !_expanded),
                 style: TextButton.styleFrom(
                   foregroundColor: widget.accent,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.only(right: 8),
+                  alignment: Alignment.centerLeft,
                   visualDensity: VisualDensity.compact,
                 ),
                 child: Text(
@@ -424,9 +432,7 @@ class _TrendCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start = AppClock.today().subtract(
-      const Duration(days: HabitStats.window - 1),
-    );
+    final start = AppClock.today().addDays(1 - HabitStats.window);
     return StatCard(
       title: context.l10n.streak_evolution,
       icon: LucideIcons.trendingUp,
@@ -538,12 +544,14 @@ class _PerfectStreakCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = streak > 0
-        ? context.l10n.streak_on('$streak')
-        : context.l10n.streak_off;
+    final text = context.watch<SettingsController>().quoteSource == 3
+        ? context.l10n.count_days(streak)
+        : streak > 0
+            ? context.l10n.streak_on('$streak')
+            : context.l10n.streak_off;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 15),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -576,9 +584,10 @@ class _PerfectStreakCard extends StatelessWidget {
               ),
               if (best > streak) ...[
                 const SizedBox(width: 10),
-                Flexible(
+                Expanded(
                   child: Text(
                     '${context.l10n.best_streak}  $best',
+                    textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

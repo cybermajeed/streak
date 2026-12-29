@@ -31,6 +31,7 @@ class LocalStore {
   static const _clearedKey = 'syncCleared';
   static const _daysKey = 'syncDays';
   static const _deviceKey = 'deviceId';
+  static const _homeKey = 'dataHome';
   static const _quietZone = #streakQuiet;
   static const _forgetAfter = Duration(days: 120);
 
@@ -55,6 +56,9 @@ class LocalStore {
   static Map<String, int>? _cleared;
   static Map<String, int>? _days;
   static Completer<void>? _idle;
+  static final _reopening = <Future<void>>{};
+  static final _pendingHabits = <String, Habit>{};
+  static final _pendingTodos = <String, Todo>{};
 
   static Map<String, int> _stamps(String key) => {
         for (final entry in settingMap(key).entries)
@@ -173,6 +177,7 @@ class LocalStore {
   static Future<T> guardWrites<T>(Future<T> Function() action) async {
     _writing++;
     try {
+      if (_reopening.isNotEmpty) await Future.wait([..._reopening]);
       return await action();
     } finally {
       _writing--;
@@ -183,32 +188,54 @@ class LocalStore {
     }
   }
 
+  static bool inBackground = false;
+
+  static Future<Box> _openBox(String name) => Hive.openBox(
+        name,
+        compactionStrategy: (entries, stale) =>
+            !inBackground && stale > 60 && stale / entries > 0.15,
+      );
+
   static Future<void> init() async {
+    _pendingHabits.clear();
+    _pendingTodos.clear();
     if (isMobile) {
+      await appDataDir();
       await Hive.initFlutter();
     } else {
       Hive.init((await appDataDir()).path);
     }
-    _habits = await Hive.openBox(_habitsBox);
+    _habits = await _openBox(_habitsBox);
     _habitsStamp = _stampOf(_habits);
-    _settings = await Hive.openBox(_settingsBox);
+    _settings = await _openBox(_settingsBox);
     _changes = null;
     _deleted = null;
     _cleared = null;
     _days = null;
-    _categories = await Hive.openBox(_categoriesBox);
-    _notes = await Hive.openBox(_notesBox);
-    _focus = await Hive.openBox(_focusBox);
-    _sleep = await Hive.openBox(_sleepBox);
-    _todos = await Hive.openBox(_todosBox);
+    _categories = await _openBox(_categoriesBox);
+    _notes = await _openBox(_notesBox);
+    _focus = await _openBox(_focusBox);
+    _sleep = await _openBox(_sleepBox);
+    _todos = await _openBox(_todosBox);
     _todosStamp = _stampOf(_todos);
-    _todoTags = await Hive.openBox(_todoTagsBox);
+    _todoTags = await _openBox(_todoTagsBox);
     final movedFrom = DataLocation.rewriteFrom;
-    if (movedFrom != null) await _followMove(movedFrom);
+    if (movedFrom != null) {
+      await _rewritePaths(movedFrom, (await appDataDir()).path);
+      DataLocation.finish();
+    }
+    if (!isMobile) await _followHome();
   }
 
-  static Future<void> _followMove(String from) async {
-    final to = (await appDataDir()).path;
+  static Future<void> _followHome() async {
+    final home = (await appDataDir()).path;
+    final last = setting(_homeKey, '');
+    if (last == home) return;
+    if (last.isNotEmpty) await _rewritePaths(last, home);
+    await _settings.put(_homeKey, home);
+  }
+
+  static Future<void> _rewritePaths(String from, String to) async {
     for (final box in [
       _habits,
       _settings,
@@ -221,31 +248,53 @@ class LocalStore {
     ]) {
       for (final key in box.keys.toList()) {
         final value = box.get(key);
-        final moved = DataLocation.rewrite(value, from, to);
+        final moved = _moved(value, from, to);
         if (!identical(moved, value)) await box.put(key, moved);
       }
       await box.flush();
     }
-    DataLocation.finish();
+  }
+
+  static Object? _moved(Object? value, String from, String to) {
+    if (value is! String || !value.startsWith('{')) {
+      return DataLocation.rewrite(value, from, to);
+    }
+    try {
+      final map = json.decode(value);
+      final moved = DataLocation.rewrite(map, from, to);
+      return identical(moved, map) ? value : json.encode(moved);
+    } catch (_) {
+      return value;
+    }
+  }
+
+  static Future<void> _reopen(Future<void> Function() action) async {
+    if (_writing > 0) return;
+    final job = action();
+    final settled = job.then<void>((_) {}, onError: (_) {});
+    _reopening.add(settled);
+    try {
+      await job;
+    } finally {
+      _reopening.remove(settled);
+    }
   }
 
   static List<Todo> readTodos() {
     final result = <Todo>[];
+    final pending = {..._pendingTodos};
     for (final raw in _todos.values) {
       try {
-        result.add(Todo.fromMap(Map<String, dynamic>.from(raw as Map)));
+        final todo = Todo.fromMap(Map<String, dynamic>.from(raw as Map));
+        result.add(pending.remove(todo.id) ?? todo);
       } catch (e) {
         debugPrint('Skipped an unreadable to-do: $e');
       }
     }
-    return result;
+    return result..addAll(pending.values);
   }
 
-  static Future<void> writeTodo(Todo todo) async {
-    await _todos.put(todo.id, todo.toMap());
-    _todosStamp = _stampOf(_todos);
-    await _touch([todo.id]);
-  }
+  static Future<void> writeTodo(Todo todo) => writeTodos([todo]);
 
   static Todo? todo(String id) {
     try {
@@ -261,26 +310,40 @@ class LocalStore {
     return stamp.isEmpty || stamp != _todosStamp;
   }
 
-  static Future<void> reloadTodos() async {
-    if (_writing > 0) return;
-    if (_todos.isOpen) await _todos.close();
-    _todos = await Hive.openBox(_todosBox);
-    _todosStamp = _stampOf(_todos);
-  }
+  static Future<void> reloadTodos() => _reopen(() async {
+        if (_todos.isOpen) await _todos.close();
+        _todos = await _openBox(_todosBox);
+        _todosStamp = _stampOf(_todos);
+      });
 
   static Future<void> writeTodos(Iterable<Todo> todos) async {
-    await _todos.putAll({for (final todo in todos) todo.id: todo.toMap()});
-    await _touch(todos.map((todo) => todo.id));
+    for (final todo in todos) {
+      _pendingTodos[todo.id] = todo;
+    }
+    try {
+      await guardWrites(() async {
+        final known = !todosChangedElsewhere;
+        await _todos.putAll({for (final todo in todos) todo.id: todo.toMap()});
+        if (known) _todosStamp = _stampOf(_todos);
+        await _touch(todos.map((todo) => todo.id));
+      });
+    } finally {
+      for (final todo in todos) {
+        if (identical(_pendingTodos[todo.id], todo)) _pendingTodos.remove(todo.id);
+      }
+    }
   }
 
-  static Future<void> removeTodo(String id) async {
-    await _todos.delete(id);
-    await _removed([id]);
-  }
+  static Future<void> removeTodo(String id) => removeTodos([id]);
 
   static Future<void> removeTodos(Iterable<String> ids) async {
-    await _todos.deleteAll(ids);
-    await _removed(ids);
+    ids.forEach(_pendingTodos.remove);
+    await guardWrites(() async {
+      final known = !todosChangedElsewhere;
+      await _todos.deleteAll(ids);
+      if (known) _todosStamp = _stampOf(_todos);
+      await _removed(ids);
+    });
   }
 
   static List<TodoTag> readTodoTags() {
@@ -401,7 +464,7 @@ class LocalStore {
         debugPrint('Skipped an unreadable habit: $e');
       }
     }
-    return result;
+    return result..addAll(_pendingHabits);
   }
 
   static Habit? habit(String id) {
@@ -416,10 +479,18 @@ class LocalStore {
   static String? habitName(String id) => habit(id)?.name;
 
   static Future<void> writeHabit(Habit habit) async {
-    await _touchDays(habit);
-    await _habits.put(habit.id, habit.toJson());
-    _habitsStamp = _stampOf(_habits);
-    await _touch([habit.id]);
+    _pendingHabits[habit.id] = habit;
+    try {
+      await guardWrites(() async {
+        final known = !habitsChangedElsewhere;
+        await _touchDays(habit);
+        await _habits.put(habit.id, habit.toJson());
+        if (known) _habitsStamp = _stampOf(_habits);
+        await _touch([habit.id]);
+      });
+    } finally {
+      if (identical(_pendingHabits[habit.id], habit)) _pendingHabits.remove(habit.id);
+    }
   }
 
   static String _stampOf(Box box) {
@@ -439,16 +510,20 @@ class LocalStore {
   }
 
   static Future<void> removeHabit(String id) async {
-    await _habits.delete(id);
-    await _removed([id]);
+    _pendingHabits.remove(id);
+    await guardWrites(() async {
+      final known = !habitsChangedElsewhere;
+      await _habits.delete(id);
+      if (known) _habitsStamp = _stampOf(_habits);
+      await _removed([id]);
+    });
   }
 
-  static Future<void> reloadHabits() async {
-    if (_writing > 0) return;
-    if (_habits.isOpen) await _habits.close();
-    _habits = await Hive.openBox(_habitsBox);
-    _habitsStamp = _stampOf(_habits);
-  }
+  static Future<void> reloadHabits() => _reopen(() async {
+        if (_habits.isOpen) await _habits.close();
+        _habits = await _openBox(_habitsBox);
+        _habitsStamp = _stampOf(_habits);
+      });
 
   static List<Category> readCategories() {
     final result = <Category>[];
@@ -462,18 +537,33 @@ class LocalStore {
     return result;
   }
 
-  static Future<void> writeCategory(Category category) =>
-      _categories.put(category.id, category.toJson());
+  static Future<void> writeCategory(Category category) async {
+    await _categories.put(category.id, category.toJson());
+    await _touch([category.id]);
+  }
 
-  static Future<void> removeCategory(String id) => _categories.delete(id);
+  static Category? category(String id) {
+    try {
+      final raw = _categories.get(id);
+      return raw is String ? Category.fromJson(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> removeCategory(String id) async {
+    await _categories.delete(id);
+    await _removed([id]);
+  }
 
   static String categoryKey(String name) => name.trim().toLowerCase();
 
-  static Future<void> mergeCategory(Category category) async {
+  static Future<bool> mergeCategory(Category category) async {
     final key = categoryKey(category.name);
     final taken = readCategories()
         .any((c) => c.id != category.id && categoryKey(c.name) == key);
     if (!taken) await writeCategory(category);
+    return !taken;
   }
 
   static Future<List<Category>> readCategoriesOnce() async {
@@ -486,7 +576,7 @@ class LocalStore {
     for (final category in all) {
       final key = categoryKey(category.name);
       if (kept.containsKey(key)) {
-        await removeCategory(category.id);
+        await quietly(() => removeCategory(category.id));
       } else {
         kept[key] = category;
       }
@@ -561,6 +651,8 @@ class LocalStore {
   static Future<void> removeSleepEntry(String id) => _sleep.delete(id);
 
   static Future<void> wipeContent() async {
+    _pendingHabits.clear();
+    _pendingTodos.clear();
     await _habits.clear();
     await _notes.clear();
     await _focus.clear();
@@ -571,6 +663,8 @@ class LocalStore {
   }
 
   static Future<void> wipeEverything() async {
+    _pendingHabits.clear();
+    _pendingTodos.clear();
     await wipeContent();
     await _settings.clear();
     _changes = null;

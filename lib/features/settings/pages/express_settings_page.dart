@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:streak/features/desk_island/desk_island_host.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/express/express_motion.dart';
+import 'package:streak/core/widgets/setting_info.dart';
 import 'package:streak/core/express/express_page.dart';
 import 'package:streak/core/express/express_shapes.dart';
 import 'package:streak/core/express/express_surface.dart';
@@ -15,15 +17,18 @@ import 'package:streak/core/extensions/inset_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/core/utils/app_dirs.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:streak/core/utils/responsive.dart';
 import 'package:streak/core/widgets/section_label.dart';
 import 'package:streak/core/widgets/number_keypad_dialog.dart';
 import 'package:streak/features/settings/data_folder_actions.dart';
+import 'package:streak/features/settings/font_actions.dart';
 import 'package:streak/features/settings/pages/about_page.dart';
 import 'package:streak/features/settings/pages/app_style_page.dart';
 import 'package:streak/features/settings/pages/archived_habits_page.dart';
 import 'package:streak/features/settings/pages/quotes_page.dart';
 import 'package:streak/features/settings/settings_actions.dart';
+import 'package:streak/features/settings/widgets/support_thanks.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/settings/widgets/import_apps_card.dart';
 import 'package:streak/features/settings/widgets/minimal_settings_widgets.dart';
@@ -152,7 +157,7 @@ class ExpressSettingsPage extends StatelessWidget {
       const _Footer(),
     ];
 
-    return Scaffold(
+    return BriefRows(child: Scaffold(
       appBar: AppBar(toolbarHeight: 52),
       body: Center(
         child: ConstrainedBox(
@@ -166,7 +171,7 @@ class ExpressSettingsPage extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -206,7 +211,6 @@ class _SectionTile extends StatelessWidget {
               child: Icon(icon, size: 21, color: accent),
             ),
             const SizedBox(height: 18),
-            const Spacer(),
             Text(
               title,
               style: ExpressType.headline.at(
@@ -238,44 +242,44 @@ class _AppearancePage extends StatelessWidget {
   const _AppearancePage();
 
   @override
-  Widget build(BuildContext context) => ExpressScaffold(
+  Widget build(BuildContext context) => BriefRows(child: ExpressScaffold(
     title: context.l10n.appearance,
     subtitle: context.l10n.appearance_sub,
     children: _appearanceTiles(context),
-  );
+  ));
 }
 
 class _PreferencesPage extends StatelessWidget {
   const _PreferencesPage();
 
   @override
-  Widget build(BuildContext context) => ExpressScaffold(
+  Widget build(BuildContext context) => BriefRows(child: ExpressScaffold(
     title: context.l10n.preferences,
     subtitle: context.l10n.preferences_sub,
     children: _preferenceTiles(context),
-  );
+  ));
 }
 
 class _DataPage extends StatelessWidget {
   const _DataPage();
 
   @override
-  Widget build(BuildContext context) => ExpressScaffold(
+  Widget build(BuildContext context) => BriefRows(child: ExpressScaffold(
     title: context.l10n.data,
     subtitle: context.l10n.data_sub,
     children: _dataTiles(context),
-  );
+  ));
 }
 
 class _SupportPage extends StatelessWidget {
   const _SupportPage();
 
   @override
-  Widget build(BuildContext context) => ExpressScaffold(
+  Widget build(BuildContext context) => BriefRows(child: ExpressScaffold(
     title: context.l10n.support,
     subtitle: context.l10n.support_sub,
     children: _supportTiles(context),
-  );
+  ));
 }
 
 class _ProfileHero extends StatelessWidget {
@@ -393,6 +397,20 @@ class _Toggle extends StatelessWidget {
       onTap: () => onChanged(!value),
       trailing: ExpressSwitch(value: value, onChanged: onChanged),
     );
+    if (enabled && subtitle != null) {
+      return SettingInfo(
+        icon: icon,
+        title: title,
+        text: subtitle!,
+        control: ExpressSwitch(value: value, onChanged: onChanged),
+        builder: (context, open) => ExpressTile(
+          icon: icon,
+          title: title,
+          onTap: open,
+          trailing: ExpressSwitch(value: value, onChanged: onChanged),
+        ),
+      );
+    }
     if (enabled) return tile;
     return IgnorePointer(child: Opacity(opacity: 0.45, child: tile));
   }
@@ -405,7 +423,11 @@ List<Widget> _appearanceTiles(BuildContext context) {
     context.l10n.light,
     context.l10n.dark,
   ];
-  final checks = [context.l10n.square, context.l10n.circle];
+  final checks = [
+    context.l10n.square,
+    context.l10n.circle,
+    context.l10n.check_flame,
+  ];
   final icons = [
     context.l10n.icon_default,
     context.l10n.icon_neutral,
@@ -456,6 +478,13 @@ List<Widget> _appearanceTiles(BuildContext context) {
             settings.appBackground,
           ),
           onTap: () => showBackgroundSheet(context),
+        ),
+        ExpressTile(
+          icon: LucideIcons.type,
+          title: context.l10n.font_file,
+          subtitle: context.l10n.font_sub,
+          value: fontLabel(context, settings),
+          onTap: () => pickAppFont(context),
         ),
         ExpressTile(
           icon: LucideIcons.squareCheck,
@@ -509,7 +538,7 @@ class _PerformancePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsController>();
 
-    return ExpressScaffold(
+    return BriefRows(child: ExpressScaffold(
       title: context.l10n.performance,
       subtitle: context.l10n.performance_sub,
       children: [
@@ -525,7 +554,7 @@ class _PerformancePage extends StatelessWidget {
           ],
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -533,11 +562,11 @@ class _WidgetsPage extends StatelessWidget {
   const _WidgetsPage();
 
   @override
-  Widget build(BuildContext context) => ExpressScaffold(
+  Widget build(BuildContext context) => BriefRows(child: ExpressScaffold(
     title: context.l10n.widgets,
     subtitle: context.l10n.widgets_hint,
     children: const [WidgetStyleList()],
-  );
+  ));
 }
 
 List<Widget> _preferenceTiles(BuildContext context) {
@@ -560,6 +589,13 @@ List<Widget> _preferenceTiles(BuildContext context) {
           value: SettingsActions.languageLabel(context, settings.localeCode),
           onTap: () => showLanguageSheet(context),
         ),
+        if (!isMobile)
+          ExpressTile(
+            icon: LucideIcons.keyboard,
+            title: context.l10n.shortcuts_title,
+            subtitle: context.l10n.shortcuts_sub,
+            onTap: AppShortcuts.showHelp,
+          ),
         ExpressTile(
           icon: LucideIcons.calendarDays,
           title: context.l10n.week_starts_on,
@@ -590,7 +626,7 @@ List<Widget> _preferenceTiles(BuildContext context) {
             title: context.l10n.day_start,
             options: SettingsActions.dayStartLabels(context),
             index: settings.dayCutoff,
-            onSelected: settings.setDayCutoff,
+            onSelected: (hour) => SettingsActions.setDayCutoff(context, hour),
           ),
         ),
         ExpressTile(
@@ -706,6 +742,30 @@ List<Widget> _preferenceTiles(BuildContext context) {
     SectionLabel(context.l10n.prefs_features),
     ExpressGroup(
       children: [
+        if (DeskIslandHost.supported)
+          _Toggle(
+            icon: LucideIcons.panelTopOpen,
+            title: context.l10n.desk_island,
+            subtitle: context.l10n.desk_island_sub,
+            value: settings.deskIsland,
+            onChanged: settings.setDeskIsland,
+          ),
+        if (DeskIslandHost.supported)
+          _Toggle(
+            icon: LucideIcons.minimize2,
+            title: context.l10n.tray_minimize,
+            subtitle: context.l10n.tray_minimize_sub,
+            value: settings.minimizeToTray,
+            onChanged: settings.setMinimizeToTray,
+          ),
+        if (DeskIslandHost.supported)
+          _Toggle(
+            icon: LucideIcons.power,
+            title: context.l10n.start_with_windows,
+            subtitle: context.l10n.start_with_windows_sub,
+            value: settings.startWithWindows,
+            onChanged: settings.setStartWithWindows,
+          ),
         _Toggle(
           icon: LucideIcons.timer,
           title: context.l10n.focus,
@@ -755,6 +815,14 @@ List<Widget> _preferenceTiles(BuildContext context) {
                 settings.todoPapers ? 1 : 0],
             onTap: () => SettingsActions.pickTodoStyle(context),
           ),
+        if (settings.todosEnabled)
+          _Toggle(
+            icon: LucideIcons.wandSparkles,
+            title: context.l10n.smart_titles,
+            subtitle: context.l10n.smart_titles_sub,
+            value: settings.smartTitles,
+            onChanged: settings.setSmartTitles,
+          ),
         _Toggle(
           icon: LucideIcons.moveHorizontal,
           title: context.l10n.swipe_cards,
@@ -777,6 +845,13 @@ List<Widget> _preferenceTiles(BuildContext context) {
           onChanged: settings.setDifficultyOption,
         ),
         _Toggle(
+          icon: LucideIcons.heartHandshake,
+          title: context.l10n.second_chances,
+          subtitle: context.l10n.second_chances_sub,
+          value: settings.secondChances,
+          onChanged: (value) => SettingsActions.setSecondChances(context, value),
+        ),
+        _Toggle(
           icon: LucideIcons.chartPie,
           title: context.l10n.today_progress_option,
           subtitle: context.l10n.today_progress_option_sub,
@@ -784,11 +859,32 @@ List<Widget> _preferenceTiles(BuildContext context) {
           onChanged: settings.setShowTodayProgress,
         ),
         _Toggle(
+          icon: LucideIcons.calendarRange,
+          title: context.l10n.today_week_strip,
+          subtitle: context.l10n.today_week_strip_sub,
+          value: settings.todayWeekStrip,
+          onChanged: settings.setTodayWeekStrip,
+        ),
+        _Toggle(
           icon: LucideIcons.bellOff,
           title: context.l10n.quiet_when_done,
           subtitle: context.l10n.quiet_when_done_sub,
           value: settings.quietWhenDone,
           onChanged: (v) => SettingsActions.toggleQuietWhenDone(context, v),
+        ),
+        _Toggle(
+          icon: LucideIcons.trophy,
+          title: context.l10n.streak_alerts,
+          subtitle: context.l10n.streak_alerts_sub,
+          value: settings.streakAlerts,
+          onChanged: settings.setStreakAlerts,
+        ),
+        _Toggle(
+          icon: LucideIcons.shieldCheck,
+          title: context.l10n.confirm_undo,
+          subtitle: context.l10n.confirm_undo_sub,
+          value: settings.confirmUndo,
+          onChanged: settings.setConfirmUndo,
         ),
         ExpressTile(
           icon: LucideIcons.quote,
@@ -940,6 +1036,7 @@ List<Widget> _supportTiles(BuildContext context) {
         ),
       ],
     ),
+    const SupportThanks(),
   ];
 }
 

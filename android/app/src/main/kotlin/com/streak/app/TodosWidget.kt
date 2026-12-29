@@ -67,6 +67,7 @@ class TodosWidget : GlanceAppWidget() {
             currentState(GlanceWidgets.REVISION)
             Content(
                 context,
+                appWidgetId,
                 WidgetStyle.loadFor(context, appWidgetId),
                 WidgetConfig.todosAll(context, appWidgetId),
                 WidgetConfig.art(context, appWidgetId),
@@ -76,18 +77,19 @@ class TodosWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun Content(context: Context, style: WidgetStyle, all: Boolean, art: Boolean, look: WidgetLook) {
+    private fun Content(context: Context, appWidgetId: Int, style: WidgetStyle, all: Boolean, art: Boolean, look: WidgetLook) {
         val todos = TodosPayload.due(context, all)
         val done = todos.count { it.optBoolean("done", false) }
         val shown = todos.filterNot { look.hideDone && it.optBoolean("done", false) }
         val size = LocalSize.current
-        val wide = size.width.value >= 250f
+        val wide = size.width.value >= 250f && size.width.value >= size.height.value * 0.8f
         val night = (context.resources.configuration.uiMode and
             Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val card = if (night) DARK_CARD else LIGHT_CARD
+        val card = if (!look.cards) CardInk(Color.Transparent, style.content, style.muted)
+            else if (night) DARK_CARD else LIGHT_CARD
         val density = WidgetDraw.density(context)
         WidgetSurface(style, radius = 22.dp) {
-            if (wide) {
+            if (wide && (art || look.header)) {
                 val left = size.width.value * 0.36f
                 Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                     if (art) {
@@ -109,15 +111,16 @@ class TodosWidget : GlanceAppWidget() {
                                 .fillMaxHeight()
                                 .padding(start = 6.dp, top = 2.dp, end = 6.dp),
                         ) {
-                            DateBlock(context, style, density, 26f, left - PAD_DP - 12f)
+                            if (look.header) DateBlock(context, style, density, 26f, left - PAD_DP - 12f)
                             if (todos.isNotEmpty()) {
-                                Spacer(GlanceModifier.height(4.dp))
+                                if (look.header) Spacer(GlanceModifier.height(4.dp))
                                 Tally(context, style, density, done, todos.size, 12f)
                             }
                         }
                         Card(
                             context, card, density, shown, size.width.value - left - PAD_DP,
                             GlanceModifier.defaultWeight().fillMaxHeight(), look.compact,
+                            size.height.value - PAD_DP * 2, appWidgetId, look.arrows,
                         )
                     }
                 }
@@ -133,7 +136,7 @@ class TodosWidget : GlanceAppWidget() {
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Column(modifier = GlanceModifier.defaultWeight()) {
-                            DateBlock(context, style, density, 21f, size.width.value - PAD_DP * 2 - 52f)
+                            if (look.header) DateBlock(context, style, density, 21f, size.width.value - PAD_DP * 2 - 52f)
                         }
                         if (todos.isNotEmpty()) {
                             Drawn(WidgetDraw.text(context, "$done/${todos.size}", 15f, style.content, 800), density)
@@ -142,6 +145,7 @@ class TodosWidget : GlanceAppWidget() {
                     Card(
                         context, card, density, shown, size.width.value - PAD_DP * 2,
                         GlanceModifier.fillMaxWidth().defaultWeight(), look.compact,
+                        size.height.value - PAD_DP * 2 - 52f, appWidgetId, look.arrows,
                     )
                 }
             }
@@ -182,6 +186,9 @@ class TodosWidget : GlanceAppWidget() {
         width: Float,
         modifier: GlanceModifier,
         compact: Boolean,
+        height: Float,
+        appWidgetId: Int,
+        arrows: Boolean,
     ) {
         Column(
             modifier = modifier
@@ -191,8 +198,21 @@ class TodosWidget : GlanceAppWidget() {
         ) {
             val edge = GlanceModifier.fillMaxWidth().padding(end = 12.dp)
             val title = WidgetText.title(context, "todos_open", "To-do")
-            Drawn(WidgetDraw.text(context, title, 11.5f, card.muted, 700, width - 24f), density, title)
-            Spacer(GlanceModifier.height(6.dp))
+            val add = if (compact) 22f else 26f
+            Row(modifier = edge, verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = GlanceModifier.defaultWeight()) {
+                    Drawn(WidgetDraw.text(context, title, 11.5f, card.muted, 700, width - 32f - add), density, title)
+                }
+                Box(
+                    modifier = GlanceModifier
+                        .size(add.dp)
+                        .clickable(openPageAction(context, "todoNew")),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Drawn(WidgetDraw.plus(context, add, card.ink), density, WidgetText.get(context, "todo_new", "New to-do"))
+                }
+            }
+            Spacer(GlanceModifier.height(4.dp))
             if (todos.isEmpty()) {
                 val empty = WidgetText.get(
                     context,
@@ -200,12 +220,38 @@ class TodosWidget : GlanceAppWidget() {
                     "Nothing left for today",
                 )
                 Drawn(WidgetDraw.text(context, empty, 13f, card.muted, 600, width - 24f), density, empty)
-            } else {
+            } else if (!arrows) {
                 LazyColumn(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                     items(todos.size) { i -> Box(edge) { TodoRow(context, card, density, todos[i], width - 24f, compact) } }
                 }
+            } else {
+                val tall = height + WidgetScroll.extra(context, appWidgetId, LocalSize.current.height.value)
+                fun page(from: Int, space: Float): List<JSONObject> {
+                    var room = space
+                    return todos.drop(from).takeWhile { todo ->
+                        val row = rowHeight(context, todo, compact)
+                        (room >= row).also { room -= row }
+                    }.ifEmpty { todos.drop(from).take(1) }
+                }
+                val from = WidgetScroll.offset(context, appWidgetId, todos.size, 1)
+                val whole = page(from, tall - 22f - add)
+                val more = from > 0 || whole.size < todos.size - from
+                val fit = (if (more) page(from, tall - 22f - add - WidgetScroll.FOOTER) else whole).take(10)
+                Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                    for (todo in fit) Box(edge) { TodoRow(context, card, density, todo, width - 24f, compact) }
+                }
+                if (more) WidgetScroll.Arrows(context, card.ink, appWidgetId, density, from, fit.size, todos.size, 12f)
             }
         }
+    }
+
+    private fun rowHeight(context: Context, todo: JSONObject, compact: Boolean): Float {
+        if (compact) return 26f
+        val done = todo.optBoolean("done", false)
+        if (done) return 34f
+        val day = todo.optLong("day", -1L)
+        val overdue = day >= 0L && day < TodosPayload.todayEpochDay(context)
+        return if (trailing(context, todo, overdue).isEmpty()) 34f else 42f
     }
 
     @Composable
@@ -214,7 +260,7 @@ class TodosWidget : GlanceAppWidget() {
         val title = todo.optString("title")
         val day = todo.optLong("day", -1L)
         val done = todo.optBoolean("done", false)
-        val overdue = !done && day >= 0L && day < TodosPayload.todayEpochDay()
+        val overdue = !done && day >= 0L && day < TodosPayload.todayEpochDay(context)
         val priority = PRIORITY_COLORS.getOrNull(todo.optInt("priority", 0))
         val label = if (done) "" else trailing(context, todo, overdue)
         val room = width - 12f - 8f - 26f

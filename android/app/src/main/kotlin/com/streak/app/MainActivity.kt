@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Bundle
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -22,6 +23,11 @@ class MainActivity : FlutterFragmentActivity() {
         "neutral" to ".MainActivityNeutral",
         "accent" to ".MainActivityAccent",
     )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        CrashLog.install(applicationContext)
+        super.onCreate(savedInstanceState)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -51,6 +57,7 @@ class MainActivity : FlutterFragmentActivity() {
                         call.argument<List<Int>>("ids")?.forEach { manager.cancel(it) }
                         result.success(true)
                     }
+                    "takeCrashes" -> result.success(CrashLog.take(applicationContext))
                     "consumeLaunchHabit" -> result.success(takeHabitId(intent))
                     "consumeLaunchFocus" -> result.success(takeFocusId(intent))
                     "consumeLaunchPage" -> result.success(takePage(intent))
@@ -62,6 +69,11 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(true)
                     }
                     "widgetPreview" -> result.success(widgetPreview(call.argument<String>("kind")))
+                    "systemAccent" -> result.success(
+                        if (android.os.Build.VERSION.SDK_INT >= 31)
+                            resources.getColor(android.R.color.system_accent1_500, theme)
+                        else null,
+                    )
                     else -> result.notImplemented()
                 }
             }

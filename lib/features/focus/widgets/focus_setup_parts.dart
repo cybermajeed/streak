@@ -9,9 +9,9 @@ import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/minimal/minimal_kit.dart';
 import 'package:streak/core/utils/amount_format.dart';
 import 'package:streak/core/widgets/sheet_type.dart';
-import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/features/focus/data/focus_session.dart';
 import 'package:streak/features/focus/pages/focus_page.dart';
+import 'package:streak/features/focus/widgets/focus_pill.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
@@ -302,8 +302,10 @@ class _TimerPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = context.colors.primary;
+    final solid =
+        !compact && context.watch<SettingsController>().isMinimalStyle;
     final tone = selected
-        ? accent
+        ? (solid ? context.colors.surface : accent)
         : dashed
         ? context.tokens.muted
         : context.colors.onSurface.withValues(alpha: 0.8);
@@ -320,7 +322,9 @@ class _TimerPill extends StatelessWidget {
               : const EdgeInsets.fromLTRB(10, 7, 12, 7),
           decoration: BoxDecoration(
             color: selected
-                ? accent.withValues(alpha: 0.14)
+                ? (solid
+                      ? context.colors.onSurface
+                      : accent.withValues(alpha: 0.14))
                 : dashed
                 ? Colors.transparent
                 : compact
@@ -329,7 +333,7 @@ class _TimerPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(99),
             border: Border.all(
               color: selected
-                  ? accent
+                  ? (solid ? Colors.transparent : accent)
                   : context.colors.onSurface.withValues(
                       alpha: dashed ? 0.18 : 0,
                     ),
@@ -379,16 +383,13 @@ void startFocusTimer(BuildContext context, Habit habit, FocusTimer timer) {
       ),
     );
   }
-  AppNavigator.push(
-    focus.isActive
-        ? const FocusPage()
-        : FocusPage(
-            startHabitId: habit.id,
-            startMinutes: timer.minutes,
-            breakMinutes: timer.breakMinutes,
-          ),
-    fade: true,
-    name: FocusPage.routeName,
+  pushFocus(
+    context,
+    FocusPage(
+      startHabitId: habit.id,
+      startMinutes: timer.minutes,
+      breakMinutes: timer.breakMinutes,
+    ),
   );
 }
 

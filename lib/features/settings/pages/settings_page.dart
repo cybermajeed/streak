@@ -1,17 +1,21 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:streak/core/widgets/top_fade.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import 'package:streak/features/desk_island/desk_island_host.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/extensions/inset_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/routing/app_navigator.dart';
 import 'package:streak/core/utils/app_dirs.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
 import 'package:streak/core/widgets/entrance.dart';
 import 'package:streak/core/widgets/number_keypad_dialog.dart';
 import 'package:streak/core/widgets/section_label.dart';
 import 'package:streak/features/settings/data_folder_actions.dart';
+import 'package:streak/features/settings/font_actions.dart';
 import 'package:streak/features/settings/pages/about_page.dart';
 import 'package:streak/features/settings/pages/app_style_page.dart';
 import 'package:streak/features/settings/pages/archived_habits_page.dart';
@@ -25,6 +29,7 @@ import 'package:streak/features/settings/widgets/import_apps_card.dart';
 import 'package:streak/features/settings/widgets/minimal_settings_widgets.dart';
 import 'package:streak/features/settings/widgets/color_theme_sheet.dart';
 import 'package:streak/features/settings/widgets/settings_sheets.dart';
+import 'package:streak/features/settings/widgets/support_thanks.dart';
 import 'package:streak/features/sleep/state/sleep_controller.dart';
 import 'package:streak/features/sleep/widgets/sleep_goal_sheet.dart';
 import 'package:streak/features/settings/widgets/widget_style_list.dart';
@@ -51,7 +56,7 @@ class ClassicSettingsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.settings)),
-      body: ListView(
+      body: ScrollTopFade(child: ListView(
         padding: context.pagePadding(16, 16, 16, 104),
         children: [
           Entrance(
@@ -133,7 +138,7 @@ class ClassicSettingsPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -144,26 +149,29 @@ class _ClassicSection extends StatelessWidget {
     required this.label,
     required this.children,
     this.lead,
+    this.after,
   });
 
   final String title;
   final String label;
   final List<Widget> children;
   final Widget? lead;
+  final Widget? after;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(
+      body: ScrollTopFade(child: ListView(
         padding: context.pagePadding(16, 8, 16, 24),
         children: [
           Entrance(child: SectionLabel(label)),
           if (lead != null) Entrance(index: 1, child: lead!),
           if (lead != null) const SizedBox(height: 12),
           Entrance(index: 1, child: Card(child: Column(children: children))),
+          if (after != null) Entrance(index: 2, child: after!),
         ],
-      ),
+      )),
     );
   }
 }
@@ -228,12 +236,24 @@ class _ClassicAppearancePage extends StatelessWidget {
           onTap: () => showBackgroundSheet(context),
         ),
         settingsDivider(context),
+        PickerRow(
+          icon: LucideIcons.type,
+          title: context.l10n.font_file,
+          subtitle: context.l10n.font_sub,
+          value: fontLabel(context, settings),
+          onTap: () => pickAppFont(context),
+        ),
+        settingsDivider(context),
         SettingRow(
           icon: LucideIcons.squareCheck,
           title: context.l10n.check_style,
           subtitle: context.l10n.check_style_sub,
           trailing: Segmented(
-            options: [context.l10n.square, context.l10n.circle],
+            options: [
+              context.l10n.square,
+              context.l10n.circle,
+              context.l10n.check_flame,
+            ],
             index: settings.checkStyle,
             onChanged: settings.setCheckStyle,
           ),
@@ -319,7 +339,7 @@ class _ClassicWidgetsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.widgets)),
-      body: ListView(
+      body: ScrollTopFade(child: ListView(
         padding: context.pagePadding(16, 8, 16, 24),
         children: [
           Padding(
@@ -333,7 +353,7 @@ class _ClassicWidgetsPage extends StatelessWidget {
           ),
           const WidgetStyleList(),
         ],
-      ),
+      )),
     );
   }
 }
@@ -347,7 +367,7 @@ class _ClassicPreferencesPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.preferences)),
-      body: ListView(
+      body: ScrollTopFade(child: ListView(
         padding: context.pagePadding(16, 8, 16, 24),
         children: [
           Entrance(child: SectionLabel(context.l10n.prefs_general)),
@@ -367,6 +387,15 @@ class _ClassicPreferencesPage extends StatelessWidget {
                     onTap: () => showLanguageSheet(context),
                   ),
                   settingsDivider(context),
+                  if (!isMobile) ...[
+                    NavRow(
+                      icon: LucideIcons.keyboard,
+                      title: context.l10n.shortcuts_title,
+                      subtitle: context.l10n.shortcuts_sub,
+                      onTap: AppShortcuts.showHelp,
+                    ),
+                    settingsDivider(context),
+                  ],
                   SettingRow(
                     icon: LucideIcons.calendarDays,
                     title: context.l10n.week_starts_on,
@@ -405,7 +434,7 @@ class _ClassicPreferencesPage extends StatelessWidget {
                       title: context.l10n.day_start,
                       options: SettingsActions.dayStartLabels(context),
                       index: settings.dayCutoff,
-                      onSelected: settings.setDayCutoff,
+                      onSelected: (hour) => SettingsActions.setDayCutoff(context, hour),
                     ),
                   ),
                   settingsDivider(context),
@@ -544,6 +573,17 @@ class _ClassicPreferencesPage extends StatelessWidget {
                   ),
                   settingsDivider(context),
                   SettingRow(
+                    icon: LucideIcons.calendarRange,
+                    title: context.l10n.today_week_strip,
+                    subtitle: context.l10n.today_week_strip_sub,
+                    trailing: Segmented(
+                      options: [context.l10n.off, context.l10n.on],
+                      index: settings.todayWeekStrip ? 1 : 0,
+                      onChanged: (i) => settings.setTodayWeekStrip(i == 1),
+                    ),
+                  ),
+                  settingsDivider(context),
+                  SettingRow(
                     icon: LucideIcons.moveHorizontal,
                     title: context.l10n.swipe_cards,
                     subtitle: context.l10n.swipe_cards_sub,
@@ -655,6 +695,18 @@ class _ClassicPreferencesPage extends StatelessWidget {
                   ),
                   settingsDivider(context),
                   SettingRow(
+                    icon: LucideIcons.heartHandshake,
+                    title: context.l10n.second_chances,
+                    subtitle: context.l10n.second_chances_sub,
+                    trailing: Segmented(
+                      options: [context.l10n.off, context.l10n.on],
+                      index: settings.secondChances ? 1 : 0,
+                      onChanged: (i) =>
+                          SettingsActions.setSecondChances(context, i == 1),
+                    ),
+                  ),
+                  settingsDivider(context),
+                  SettingRow(
                     icon: LucideIcons.bellOff,
                     title: context.l10n.quiet_when_done,
                     subtitle: context.l10n.quiet_when_done_sub,
@@ -663,6 +715,28 @@ class _ClassicPreferencesPage extends StatelessWidget {
                       index: settings.quietWhenDone ? 1 : 0,
                       onChanged: (i) =>
                           SettingsActions.toggleQuietWhenDone(context, i == 1),
+                    ),
+                  ),
+                  settingsDivider(context),
+                  SettingRow(
+                    icon: LucideIcons.trophy,
+                    title: context.l10n.streak_alerts,
+                    subtitle: context.l10n.streak_alerts_sub,
+                    trailing: Segmented(
+                      options: [context.l10n.off, context.l10n.on],
+                      index: settings.streakAlerts ? 1 : 0,
+                      onChanged: (i) => settings.setStreakAlerts(i == 1),
+                    ),
+                  ),
+                  settingsDivider(context),
+                  SettingRow(
+                    icon: LucideIcons.shieldCheck,
+                    title: context.l10n.confirm_undo,
+                    subtitle: context.l10n.confirm_undo_sub,
+                    trailing: Segmented(
+                      options: [context.l10n.off, context.l10n.on],
+                      index: settings.confirmUndo ? 1 : 0,
+                      onChanged: (i) => settings.setConfirmUndo(i == 1),
                     ),
                   ),
                 ],
@@ -676,6 +750,41 @@ class _ClassicPreferencesPage extends StatelessWidget {
             child: Card(
               child: Column(
                 children: [
+                  if (DeskIslandHost.supported) ...[
+                    SettingRow(
+                      icon: LucideIcons.panelTopOpen,
+                      title: context.l10n.desk_island,
+                      subtitle: context.l10n.desk_island_sub,
+                      trailing: Segmented(
+                        options: [context.l10n.off, context.l10n.on],
+                        index: settings.deskIsland ? 1 : 0,
+                        onChanged: (i) => settings.setDeskIsland(i == 1),
+                      ),
+                    ),
+                    settingsDivider(context),
+                    SettingRow(
+                      icon: LucideIcons.minimize2,
+                      title: context.l10n.tray_minimize,
+                      subtitle: context.l10n.tray_minimize_sub,
+                      trailing: Segmented(
+                        options: [context.l10n.off, context.l10n.on],
+                        index: settings.minimizeToTray ? 1 : 0,
+                        onChanged: (i) => settings.setMinimizeToTray(i == 1),
+                      ),
+                    ),
+                    settingsDivider(context),
+                    SettingRow(
+                      icon: LucideIcons.power,
+                      title: context.l10n.start_with_windows,
+                      subtitle: context.l10n.start_with_windows_sub,
+                      trailing: Segmented(
+                        options: [context.l10n.off, context.l10n.on],
+                        index: settings.startWithWindows ? 1 : 0,
+                        onChanged: (i) => settings.setStartWithWindows(i == 1),
+                      ),
+                    ),
+                    settingsDivider(context),
+                  ],
                   SettingRow(
                     icon: LucideIcons.timer,
                     title: context.l10n.focus,
@@ -742,6 +851,17 @@ class _ClassicPreferencesPage extends StatelessWidget {
                       value: SettingsActions.todoStyles(context)[
                           settings.todoPapers ? 1 : 0],
                       onTap: () => SettingsActions.pickTodoStyle(context),
+                    ),
+                    settingsDivider(context),
+                    SettingRow(
+                      icon: LucideIcons.wandSparkles,
+                      title: context.l10n.smart_titles,
+                      subtitle: context.l10n.smart_titles_sub,
+                      trailing: Segmented(
+                        options: [context.l10n.off, context.l10n.on],
+                        index: settings.smartTitles ? 1 : 0,
+                        onChanged: (i) => settings.setSmartTitles(i == 1),
+                      ),
                     ),
                   ],
                 ],
@@ -815,7 +935,7 @@ class _ClassicPreferencesPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -905,6 +1025,7 @@ class _ClassicSupportPage extends StatelessWidget {
     return _ClassicSection(
       title: context.l10n.support,
       label: context.l10n.support_sub,
+      after: const SupportThanks(),
       children: [
         NavRow(
           icon: LucideIcons.userPlus,

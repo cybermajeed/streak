@@ -24,7 +24,6 @@ import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/pages/quant_stats_page.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
-
 import 'package:streak/features/habits/widgets/saved_money.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/statistics/data/habit_stats.dart';
@@ -49,7 +48,7 @@ class _ExpressStatisticsPageState extends State<ExpressStatisticsPage> {
   int _year = AppClock.now().year;
   String? _habitId;
 
-  ({List<Habit> habits, String? id, int year})? _statsKey;
+  ({List<Habit> habits, String? id, int year, bool weigh})? _statsKey;
   HabitStats _stats = HabitStats.empty;
 
   int get _lastMonth =>
@@ -57,7 +56,12 @@ class _ExpressStatisticsPageState extends State<ExpressStatisticsPage> {
 
   HabitStats _statsFor(List<Habit> scoped, List<Habit> all) {
     if (!TickerMode.valuesOf(context).enabled) return _stats;
-    final key = (habits: all, id: _habitId, year: _year);
+    final key = (
+      habits: all,
+      id: _habitId,
+      year: _year,
+      weigh: Habit.weighDifficulty,
+    );
     if (_statsKey != key) {
       _statsKey = key;
       if (HabitStats.isLight(scoped)) {
@@ -104,7 +108,7 @@ class _ExpressStatisticsPageState extends State<ExpressStatisticsPage> {
               : [controller.byId(_habitId!)!];
           final accent = _habitId == null
               ? context.colors.primary
-              : scoped.first.color;
+              : scoped.first.color.shownIn(context);
           final stats = _statsFor(scoped, all);
 
           final wide = isWideLayout(context);
@@ -124,7 +128,6 @@ class _ExpressStatisticsPageState extends State<ExpressStatisticsPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-
                   _HabitScope(
                     habits: all,
                     selected: _habitId,
@@ -322,12 +325,12 @@ class _ExpressStatisticsPageState extends State<ExpressStatisticsPage> {
         ],
       ),
       if (scoped.length == 1 && showsMoney(scoped.first)) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         SavedMoneyStats(habit: scoped.first),
       ],
       if (scoped.length == 1 &&
           scoped.first.kind == HabitKind.quantitative) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
         QuantStatsRow(habit: scoped.first),
       ],
       if (settings.focusEnabled && focus.sessionCount > 0) ...[

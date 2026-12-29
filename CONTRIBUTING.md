@@ -27,6 +27,25 @@ accounts, analytics or ads, is out of scope, even as an option.
 
 ---
 
+## Working on an issue
+
+Comment on the issue to use these commands:
+
+| Command | What it does |
+|---|---|
+| `/claim` | Ask to work on the issue. |
+| `/unclaim` | Step back so someone else can take it. |
+
+**Nobody is assigned until the maintainer approves the issue** with `/approved`,
+no matter how many claims or comments it has. Once it is approved, the first
+person who claimed it is assigned automatically (the maintainer can also pick
+someone directly), and later claims on an approved, unassigned issue are assigned
+straight away. If an issue is not approved, it won't be worked on.
+
+Streak is made by a student, so reviews can take a while. Thanks for your patience!
+
+---
+
 ## Getting set up
 
 ```bash
@@ -36,7 +55,7 @@ flutter pub get     # also generates the localization code
 flutter run
 ```
 
-You'll need the Flutter SDK (stable), the Android SDK and JDK 17. Streak targets
+You'll need the Flutter SDK 3.41.9 (newer versions fail to build), the Android SDK and JDK 17. Streak targets
 Android 9 (API 28) and up.
 
 Before opening a pull request, keep both of these green:

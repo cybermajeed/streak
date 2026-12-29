@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:streak/app/theme/app_tokens.dart';
+import 'package:streak/core/extensions/color_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/widgets/sheet_type.dart';
 
@@ -15,6 +16,7 @@ Future<bool?> showAppConfirmDialog(
   Widget? body,
   IconData icon = LucideIcons.trash2,
   bool danger = true,
+  bool single = false,
 }) {
   return showDialog<bool>(
     context: context,
@@ -22,10 +24,13 @@ Future<bool?> showAppConfirmDialog(
       final scheme = dialogContext.colors;
       final accent = danger ? dialogContext.tokens.danger : scheme.primary;
       return Dialog(
-        backgroundColor: scheme.surface,
+        backgroundColor:
+            sheetStyle(dialogContext) == 2 ? scheme.surfaceContainerHigh : scheme.surface,
         insetPadding: const EdgeInsets.symmetric(horizontal: 40),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(
+            sheetStyle(dialogContext) == 2 ? 34 : 24,
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
@@ -58,56 +63,51 @@ Future<bool?> showAppConfirmDialog(
                 body,
               ],
               const SizedBox(height: 22),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(false),
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                        backgroundColor: scheme.surfaceContainerHighest,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          cancelLabel ?? dialogContext.l10n.cancel,
-                          maxLines: 1,
-                          style: sheetActionStyle(
-                            dialogContext,
-                            color: scheme.onSurface,
-                          ),
-                        ),
+              Builder(
+                builder: (context) {
+                  final cancelText = cancelLabel ?? dialogContext.l10n.cancel;
+                  final cancel = TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent,
-                        foregroundColor: accent.computeLuminance() > 0.6
-                            ? Colors.black
-                            : Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          confirmLabel,
-                          maxLines: 1,
-                          style: sheetActionStyle(dialogContext),
-                        ),
+                    child: Text(
+                      cancelText,
+                      textAlign: TextAlign.center,
+                      style: sheetActionStyle(
+                        dialogContext,
+                        color: scheme.onSurface,
                       ),
                     ),
-                  ),
-                ],
+                  );
+                  final confirm = FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: danger ? Colors.white : accent.ink,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      confirmLabel,
+                      textAlign: TextAlign.center,
+                      style: sheetActionStyle(dialogContext),
+                    ),
+                  );
+                  if (single) {
+                    return SizedBox(width: double.infinity, child: confirm);
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [confirm, const SizedBox(height: 10), cancel],
+                  );
+                },
               ),
               if (extraLabel != null)
                 TextButton(

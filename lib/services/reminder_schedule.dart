@@ -10,11 +10,38 @@ class ReminderSchedule {
   static int quietId(int id, int week) =>
       week <= 1 ? id : id + _quietIdBase * (week - 1);
 
-  static int notificationId(String habitId, String reminderId, int slot) {
+  static const _bucketsPerHabit = 100;
+
+  static int _bucketOf(String reminderId) =>
+      reminderId.hashCode.abs() % _bucketsPerHabit;
+
+  static int notificationId(
+    String habitId,
+    String reminderId,
+    int slot, {
+    List<String> siblings = const [],
+  }) {
     final habit = habitId.hashCode.abs() % 10000;
-    final reminder = reminderId.hashCode.abs() % 100;
-    return (habit * 100 + reminder) * slotsPerReminder + slot;
+    final reminder = _freeBucket(reminderId, siblings);
+    return (habit * _bucketsPerHabit + reminder) * slotsPerReminder + slot;
   }
+
+  static int _freeBucket(String reminderId, List<String> siblings) {
+    final taken = <int>{};
+    for (final id in siblings) {
+      var bucket = _bucketOf(id);
+      while (taken.length < _bucketsPerHabit && !taken.add(bucket)) {
+        bucket = (bucket + 1) % _bucketsPerHabit;
+      }
+      if (id == reminderId) return bucket;
+    }
+    return _bucketOf(reminderId);
+  }
+
+  static bool sameReminder(int notificationId, int reminderBase) =>
+      notificationId >= 0 &&
+      notificationId % _quietIdBase ~/ slotsPerReminder ==
+          reminderBase ~/ slotsPerReminder;
 
   static const _dayMinutes = 24 * 60;
 
@@ -42,6 +69,9 @@ class ReminderSchedule {
   static int todoNotificationId(String todoId) =>
       todoIdBase + todoId.hashCode.abs() % 100000000;
 
+  static int todoEarlyId(String todoId) =>
+      todoNotificationId(todoId) + 100000000;
+
   static DateTime? todoFireAt({
     required DateTime now,
     required bool done,
@@ -49,9 +79,7 @@ class ReminderSchedule {
     int? minutes,
   }) {
     if (done || due == null || minutes == null) return null;
-    final at = DateTime(due.year, due.month, due.day).add(
-      Duration(minutes: minutes),
-    );
+    final at = DateTime(due.year, due.month, due.day, 0, minutes);
     return at.isAfter(now) ? at : null;
   }
 
@@ -61,11 +89,11 @@ class ReminderSchedule {
     required int hour,
     required int minute,
   }) {
-    var when = DateTime(now.year, now.month, now.day, hour, minute);
-    while (when.weekday != weekday) {
-      when = when.add(const Duration(days: 1));
-    }
-    return when.isBefore(now) ? when.add(const Duration(days: 7)) : when;
+    final ahead = (weekday - now.weekday + 7) % 7;
+    final when = DateTime(now.year, now.month, now.day + ahead, hour, minute);
+    return when.isBefore(now)
+        ? DateTime(now.year, now.month, now.day + ahead + 7, hour, minute)
+        : when;
   }
 
   static const habitDaysHorizon = 800;

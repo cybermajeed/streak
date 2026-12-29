@@ -7,7 +7,9 @@ import 'package:streak/core/i18n/app_locale.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/utils/responsive.dart';
+import 'package:streak/core/widgets/setting_info.dart';
 import 'package:streak/core/widgets/sheet_type.dart';
+import 'package:streak/services/app_icon_service.dart';
 import 'package:streak/features/habits/widgets/color_picker.dart';
 import 'package:streak/features/settings/settings_actions.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
@@ -27,6 +29,7 @@ Future<void> showSheet(BuildContext context, WidgetBuilder builder) {
 }
 
 Future<void> showAccentSheet(BuildContext context) {
+  final note = SheetNote.take();
   return showSheet(
     context,
     (_) => SafeArea(
@@ -37,12 +40,16 @@ Future<void> showAccentSheet(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SheetTitle(context.l10n.accent_color),
+            SheetTitle(context.l10n.accent_color, subtitle: note),
             const SizedBox(height: 16),
-            Consumer<SettingsController>(
-              builder: (_, s, __) => ColorPicker(
-                selected: s.accentColor,
-                onSelected: s.setAccentColor,
+            FutureBuilder<Color?>(
+              future: AppIconService.systemAccent(),
+              builder: (_, snapshot) => Consumer<SettingsController>(
+                builder: (_, s, __) => ColorPicker(
+                  selected: s.accentColor,
+                  onSelected: s.setAccentColor,
+                  system: snapshot.data,
+                ),
               ),
             ),
           ],
@@ -53,6 +60,7 @@ Future<void> showAccentSheet(BuildContext context) {
 }
 
 Future<void> showBackgroundSheet(BuildContext context) {
+  final note = SheetNote.take();
   return showSheet(
     context,
     (_) => SafeArea(
@@ -63,7 +71,7 @@ Future<void> showBackgroundSheet(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SheetTitle(context.l10n.app_background),
+            SheetTitle(context.l10n.app_background, subtitle: note),
             const SizedBox(height: 18),
             Consumer<SettingsController>(
               builder: (inner, s, __) => Row(
@@ -100,6 +108,7 @@ Future<void> showBackgroundSheet(BuildContext context) {
 }
 
 Future<void> showLanguageSheet(BuildContext context) {
+  final note = SheetNote.take();
   final locales = shippedLocales;
   return showSheet(
     context,
@@ -112,7 +121,7 @@ Future<void> showLanguageSheet(BuildContext context) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SheetTitle(context.l10n.language),
+              SheetTitle(context.l10n.language, subtitle: note),
               const SizedBox(height: 8),
               Flexible(
                 child: ListView(
@@ -166,7 +175,7 @@ class _LanguageTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
             children: [
               Expanded(

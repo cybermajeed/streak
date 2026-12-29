@@ -3,12 +3,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/express/express_tabs.dart';
+import 'package:streak/core/extensions/color_extensions.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/minimal/minimal_kit.dart';
 import 'package:streak/core/utils/amount_format.dart';
 import 'package:streak/core/widgets/app_text_field.dart';
 import 'package:streak/core/widgets/hold_repeat_button.dart';
 import 'package:streak/core/widgets/number_keypad_dialog.dart';
+import 'package:streak/core/widgets/sheet_type.dart';
+import 'package:streak/features/habits/data/category.dart';
 import 'package:streak/features/habits/data/habit.dart';
 import 'package:streak/features/habits/data/substep.dart';
 import 'package:streak/features/habits/widgets/flag_group.dart';
@@ -18,6 +21,8 @@ import 'package:streak/features/habits/widgets/quant_preset_grid.dart';
 import 'package:streak/features/habits/widgets/saved_money.dart';
 import 'package:streak/features/habits/widgets/substep_draft.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
+import 'package:streak/features/settings/widgets/minimal_settings_widgets.dart';
+import 'package:streak/features/todos/state/todo_tags_controller.dart';
 
 class KindSelector extends StatelessWidget {
   const KindSelector({
@@ -61,6 +66,7 @@ class KindSelector extends StatelessWidget {
           const SizedBox(height: 8),
           Row(
             children: [
+              const SizedBox(width: 4),
               Icon(LucideIcons.lock, size: 13, color: context.tokens.muted),
               const SizedBox(width: 6),
               Expanded(
@@ -141,26 +147,64 @@ class NegativeHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+    return FlagGroup(children: [
+      FormInfoRow(
+        icon: LucideIcons.shieldCheck,
+        color: color,
+        text: context.l10n.kind_negative_hint,
       ),
+    ]);
+  }
+}
+
+class FormInfoRow extends StatelessWidget {
+  const FormInfoRow({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.text,
+    this.title,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String text;
+  final String? title;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color.shownIn(context);
+    final minimal = sheetStyle(context) == 1;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: title == null
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
-          Icon(LucideIcons.shieldCheck, size: 18, color: color),
-          const SizedBox(width: 10),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: tone.withValues(alpha: 0.16),
+            ),
+            child: Icon(icon, size: 17, color: tone),
+          ),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              context.l10n.kind_negative_hint,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: context.tokens.muted,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  Text(title!, style: sheetHeadingStyle(context, size: minimal ? 13.5 : 14.5)),
+                  const SizedBox(height: 2),
+                ],
+                Text(
+                  text,
+                  style: sheetBodyStyle(context, size: minimal ? 11.5 : 12.5).copyWith(height: 1.4),
+                ),
+              ],
             ),
           ),
         ],
@@ -177,22 +221,18 @@ class CostField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CompactCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return FlagGroup(children: [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              context.l10n.cost_per_day,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: context.colors.onSurface,
-              ),
-            ),
+          FormInfoRow(
+            icon: LucideIcons.wallet,
+            color: color,
+            title: context.l10n.cost_per_day,
+            text: context.l10n.cost_note,
           ),
-          Row(
+          FlagDetail(
+            child: Row(
             children: [
               Expanded(
                 child: AppTextField(
@@ -211,11 +251,10 @@ class CostField extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          CompactNote(text: context.l10n.cost_note, color: color),
+          ),
         ],
       ),
-    );
+    ]);
   }
 }
 
@@ -449,6 +488,100 @@ Future<double?> pickBookPages(
       min: 1,
       accent: color,
     );
+
+class TodoLinkField extends StatelessWidget {
+  const TodoLinkField({
+    super.key,
+    required this.link,
+    required this.color,
+    required this.onChanged,
+    this.compact = false,
+  });
+
+  final String link;
+  final Color color;
+  final ValueChanged<String> onChanged;
+  final bool compact;
+
+  List<String> get _ids => link.isEmpty ? const [] : link.split(',');
+
+  Future<void> _pick(BuildContext context) {
+    final picked = _ids;
+    final tags = context
+        .read<TodoTagsController>()
+        .tags
+        .where((tag) => !picked.contains(tag.id))
+        .toList();
+    if (tags.isEmpty) return Future.value();
+    return showOptionSheet(
+      context,
+      title: context.l10n.todo_link,
+      options: [for (final tag in tags) tag.name],
+      icons: [for (final tag in tags) CategoryIcons.resolve(tag.icon)],
+      index: -1,
+      onSelected: (index) => onChanged([...picked, tags[index].id].join(',')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<TodoTagsController>();
+    final linked = [
+      for (final id in _ids)
+        if (controller.byId(id) case final tag?) tag,
+    ];
+    final more = controller.tags.length > linked.length;
+    return FlagGroup(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HabitFlagToggle(
+              icon: LucideIcons.listChecks,
+              title: context.l10n.todo_link,
+              hint: context.l10n.todo_link_sub,
+              value: linked.isNotEmpty,
+              color: color,
+              onChanged: (on) => on ? _pick(context) : onChanged(''),
+              compact: compact,
+            ),
+            if (linked.isNotEmpty)
+              FlagDetail(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in linked)
+                        InputChip(
+                          avatar: Icon(
+                            CategoryIcons.resolve(tag.icon),
+                            size: 15,
+                            color: tag.color,
+                          ),
+                          label: Text(tag.name),
+                          deleteIcon: const Icon(LucideIcons.x, size: 15),
+                          onDeleted: () => onChanged(
+                            [for (final t in linked) if (t.id != tag.id) t.id].join(','),
+                          ),
+                        ),
+                      if (more)
+                        ActionChip(
+                          avatar: const Icon(LucideIcons.plus, size: 15),
+                          label: Text(context.l10n.todo_link_more),
+                          onPressed: () => _pick(context),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 class FocusOnlyToggle extends StatelessWidget {
   const FocusOnlyToggle({
@@ -806,6 +939,7 @@ class _SubstepsEditorState extends State<SubstepsEditor> {
     for (final step in _steps) {
       step.controller.dispose();
     }
+    _focus.dispose();
     super.dispose();
   }
 
@@ -815,15 +949,15 @@ class _SubstepsEditorState extends State<SubstepsEditor> {
             .toList(),
       );
 
+  String? _fresh;
+  final _focus = FocusNode();
+
   void _add() {
     setState(() {
-      _steps.add(
-        SubstepDraft(
-          DateTime.now().microsecondsSinceEpoch.toString(),
-          TextEditingController(),
-        ),
-      );
+      _fresh = DateTime.now().microsecondsSinceEpoch.toString();
+      _steps.add(SubstepDraft(_fresh!, TextEditingController()));
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
     _emit();
   }
 
@@ -894,6 +1028,7 @@ class _SubstepsEditorState extends State<SubstepsEditor> {
                       child: AppTextField(
                         hint: context.l10n.step_hint,
                         controller: _steps[i].controller,
+                        focusNode: _steps[i].id == _fresh ? _focus : null,
                         onChanged: (_) => _emit(),
                       ),
                     ),
@@ -910,7 +1045,12 @@ class _SubstepsEditorState extends State<SubstepsEditor> {
               ),
               ],
             ),
-            const SizedBox(height: 4),
+            SizedBox(
+              height: _steps.isEmpty &&
+                      context.watch<SettingsController>().isExpressStyle
+                  ? 14
+                  : 4,
+            ),
             Semantics(
               button: true,
               child: GestureDetector(
@@ -984,12 +1124,13 @@ class QuantitativeFields extends StatelessWidget {
   double get _step => switch (quantKind) {
         QuantKind.water => 50,
         QuantKind.time => 5,
-        QuantKind.reading || QuantKind.generic => 1,
+        QuantKind.reading || QuantKind.generic || QuantKind.scale => 1,
       };
 
   @override
   Widget build(BuildContext context) {
     final time = quantKind == QuantKind.time;
+    final scale = quantKind == QuantKind.scale;
     final unit =
         time ? context.l10n.unit_min_short : unitController.text.trim();
     return Card(
@@ -1005,7 +1146,7 @@ class QuantitativeFields extends StatelessWidget {
               onSelected: onPresetSelected,
               onSteps: onSteps,
             ),
-            if (!time) ...[
+            if (!time && !scale) ...[
               const SizedBox(height: 16),
               AppTextField(
                 hint: context.l10n.quant_unit_hint,
@@ -1014,8 +1155,8 @@ class QuantitativeFields extends StatelessWidget {
                 onChanged: (_) => onUnitChanged(),
               ),
             ],
-            if (showGoal) const SizedBox(height: 12),
-            if (showGoal) _QuantityStepperRow(
+            if (showGoal && !scale) const SizedBox(height: 12),
+            if (showGoal && !scale) _QuantityStepperRow(
               label: context.l10n.quant_daily_goal,
               value: target,
               unit: unit,
@@ -1024,8 +1165,8 @@ class QuantitativeFields extends StatelessWidget {
               clock: time,
               onChanged: onTargetChanged,
             ),
-            const SizedBox(height: 8),
-            _QuantityStepperRow(
+            if (!scale) const SizedBox(height: 8),
+            if (!scale) _QuantityStepperRow(
               label: context.l10n.quant_tap_amount,
               value: increment,
               unit: unit,

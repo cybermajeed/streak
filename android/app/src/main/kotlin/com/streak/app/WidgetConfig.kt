@@ -11,7 +11,7 @@ data class WidgetLook(
     val cards: Boolean = true,
     val details: Boolean = true,
     val round: Boolean = false,
-    val flower: Boolean = false,
+    val flame: Boolean = false,
     val tick: Boolean = true,
     val hideDone: Boolean = false,
     val hideTracking: Boolean = false,
@@ -20,6 +20,7 @@ data class WidgetLook(
     val band: Boolean = true,
     val today: Boolean = false,
     val colors: Boolean = true,
+    val arrows: Boolean = false,
 )
 
 object WidgetConfig {
@@ -71,6 +72,13 @@ object WidgetConfig {
         prefs(context).edit().putBoolean("art_$id", value).commit()
     }
 
+    fun blur(context: Context, id: Int): Boolean =
+        prefs(context).getBoolean("blur_${source(context, id)}", false)
+
+    fun setBlur(context: Context, id: Int, value: Boolean) {
+        prefs(context).edit().putBoolean("blur_$id", value).commit()
+    }
+
     fun todosAll(context: Context, id: Int): Boolean =
         prefs(context).getBoolean("todosAll_${source(context, id)}", false)
 
@@ -94,7 +102,7 @@ object WidgetConfig {
             cards = p.getBoolean("cards_$k", true),
             details = p.getBoolean("details_$k", true),
             round = p.getBoolean("roundButtons_$k", round),
-            flower = p.getBoolean("flowerButtons_$k", false),
+            flame = p.getBoolean("flameButtons_$k", false) || p.getBoolean("flowerButtons_$k", false),
             tick = p.getBoolean("tick_$k", true),
             hideDone = p.getBoolean("hideDone_$k", false),
             hideTracking = p.getBoolean("hideTracking_$k", false),
@@ -103,6 +111,7 @@ object WidgetConfig {
             band = p.getBoolean("band_$k", true),
             today = p.getBoolean("statsToday_$k", false),
             colors = p.getBoolean("habitColors_$k", true),
+            arrows = p.getBoolean("arrows_$k", false),
         )
     }
 
@@ -113,7 +122,8 @@ object WidgetConfig {
             .putBoolean("cards_$id", look.cards)
             .putBoolean("details_$id", look.details)
             .putBoolean("roundButtons_$id", look.round)
-            .putBoolean("flowerButtons_$id", look.flower)
+            .remove("flowerButtons_$id")
+            .putBoolean("flameButtons_$id", look.flame)
             .putBoolean("tick_$id", look.tick)
             .putBoolean("hideDone_$id", look.hideDone)
             .putBoolean("hideTracking_$id", look.hideTracking)
@@ -122,6 +132,7 @@ object WidgetConfig {
             .putBoolean("band_$id", look.band)
             .putBoolean("statsToday_$id", look.today)
             .putBoolean("habitColors_$id", look.colors)
+            .putBoolean("arrows_$id", look.arrows)
             .commit()
     }
 
@@ -194,6 +205,7 @@ object WidgetConfig {
             .remove("image_$id")
             .remove("todosAll_$id")
             .remove("art_$id")
+            .remove("blur_$id")
             .remove("span_$id")
             .remove("round_$id")
             .remove("habits_$id")
@@ -203,6 +215,7 @@ object WidgetConfig {
             .remove("details_$id")
             .remove("roundButtons_$id")
             .remove("flowerButtons_$id")
+            .remove("flameButtons_$id")
             .remove("tick_$id")
             .remove("hideDone_$id")
             .remove("hideTracking_$id")
@@ -211,6 +224,7 @@ object WidgetConfig {
             .remove("band_$id")
             .remove("statsToday_$id")
             .remove("habitColors_$id")
+            .remove("arrows_$id")
             .apply()
     }
 

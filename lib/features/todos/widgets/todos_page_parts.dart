@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/widgets/app_empty_state.dart';
-import 'package:streak/core/widgets/fold_header.dart';
 import 'package:streak/core/widgets/section_label.dart';
 import 'package:streak/core/widgets/stacked_corners.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
@@ -175,7 +174,11 @@ class _PlainChip extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? color : context.colors.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(
+              context.watch<SettingsController>().isExpressStyle
+                  ? (selected ? 20 : 14)
+                  : 12,
+            ),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -244,24 +247,46 @@ class TodoSectionHeader extends StatelessWidget {
     required this.label,
     required this.count,
     required this.danger,
+    this.folded = false,
+    this.onTap,
   });
 
   final String label;
   final int count;
   final bool danger;
+  final bool folded;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
-      child: SectionLabel(
-        label,
-        trailing: Text(
-          '$count',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: danger ? context.tokens.danger : context.tokens.muted,
+    final color = danger ? context.tokens.danger : context.tokens.muted;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: SectionLabel(
+          label,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(
+                  folded ? LucideIcons.chevronDown : LucideIcons.chevronUp,
+                  size: 14,
+                  color: color,
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -282,17 +307,20 @@ class TodoCompletedHeader extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => FoldHeader(
-        label: context.l10n.todo_completed_count(count),
-        expanded: expanded,
+  Widget build(BuildContext context) => TodoSectionHeader(
+        label: context.l10n.todo_completed,
+        count: count,
+        danger: false,
+        folded: !expanded,
         onTap: onTap,
       );
 }
 
 class TodoAddButton extends StatefulWidget {
-  const TodoAddButton({super.key, required this.onTap});
+  const TodoAddButton({super.key, required this.onTap, this.onLongPress});
 
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   State<TodoAddButton> createState() => _TodoAddButtonState();
@@ -320,6 +348,7 @@ class _TodoAddButtonState extends State<TodoAddButton> {
         onPointerCancel: (_) => _set(false),
         child: GestureDetector(
           onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
           child: AnimatedScale(
             scale: _down ? 0.9 : 1,
             duration: Duration(milliseconds: _down ? 90 : 320),
@@ -390,7 +419,9 @@ class TodoEmptyState extends StatelessWidget {
               style: FilledButton.styleFrom(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                shape: RoundedRectangleBorder(
+                shape: context.watch<SettingsController>().isExpressStyle
+                    ? const StadiumBorder()
+                    : RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),

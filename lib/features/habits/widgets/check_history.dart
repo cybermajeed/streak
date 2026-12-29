@@ -30,7 +30,36 @@ String _clock(BuildContext context, Completion entry) {
   return context.clockOf(stamp);
 }
 
-(String, int) periodTotal(BuildContext context, Habit habit, HeatmapMode mode) {
+int monthTotal(Habit habit, DateTime month) => habit.completions.values
+    .where((e) => e.day?.year == month.year && e.day?.month == month.month)
+    .where(habit.isDoneEntry)
+    .length;
+
+String monthTitle(BuildContext context, DateTime month) {
+  final today = AppClock.today();
+  if (month.year == today.year && month.month == today.month) {
+    return context.l10n.period_this_month;
+  }
+  return monthName(context, month);
+}
+
+String monthName(BuildContext context, DateTime month) {
+  final name = DateFormat(
+    month.year == AppClock.today().year ? 'LLLL' : 'LLL yyyy',
+    context.l10n.localeName,
+  ).format(month);
+  return name[0].toUpperCase() + name.substring(1);
+}
+
+(String, int) periodTotal(
+  BuildContext context,
+  Habit habit,
+  HeatmapMode mode, {
+  DateTime? month,
+}) {
+  if (mode == HeatmapMode.month && month != null) {
+    return (monthTitle(context, month), monthTotal(habit, month));
+  }
   final today = AppClock.today();
   final (label, from) = switch (mode) {
     HeatmapMode.week => (
@@ -87,6 +116,7 @@ class CheckHistoryTile extends StatelessWidget {
         icon: LucideIcons.history,
         title: context.l10n.last_check,
         subtitle: summary,
+        tint: habit.color.shownIn(context),
         onTap: open,
       );
     }
@@ -110,7 +140,7 @@ class CheckHistoryTile extends StatelessWidget {
         leading: Icon(
           LucideIcons.history,
           size: 22,
-          color: context.colors.primary,
+          color: habit.color.shownIn(context),
         ),
         title: Text(
           context.l10n.last_check,
@@ -125,8 +155,7 @@ class CheckHistoryTile extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
             color: context.tokens.muted,
           ),
         ),
@@ -154,7 +183,12 @@ Future<void> showCheckHistorySheet(BuildContext context, Habit habit) {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-            child: SheetTitle(sheet.l10n.check_history),
+            child: Align(
+              alignment: sheetStyle(sheet) != 1
+                  ? AlignmentDirectional.centerStart
+                  : Alignment.center,
+              child: SheetTitle(sheet.l10n.check_history),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui show TextDirection;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'package:streak/core/icons/habit_glyph.dart';
 import 'package:streak/core/widgets/cover_image.dart';
 import 'package:streak/core/widgets/scrolling_text.dart';
 import 'package:streak/features/habits/data/habit.dart';
+import 'package:streak/features/habits/widgets/scale_faces.dart';
 import 'package:streak/features/habits/widgets/relapse_dialog.dart';
 import 'package:streak/features/habits/widgets/amount_actions.dart';
 import 'package:streak/features/habits/state/habits_controller.dart';
@@ -31,17 +33,19 @@ class _GlyphTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bare = habit.bareIcon && _hasCover(habit);
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
+      decoration: bare ? null : BoxDecoration(
         color: habit.color.shownIn(context).withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(size * 0.28),
       ),
       child: HabitGlyph(
         glyph: habit.icon,
         color: habit.color.shownIn(context),
-        size: size * 0.46,
+        size: size * (bare ? 0.64 : 0.46),
+        shadows: bare ? bareGlyphShadows : null,
       ),
     );
   }
@@ -91,7 +95,7 @@ class _CheckTile extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: tint.withValues(alpha: marked ? 1 : 0.16),
+            color: marked ? tint : context.colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(
               circle ? size / 2 : size * 0.28,
             ),
@@ -99,7 +103,7 @@ class _CheckTile extends StatelessWidget {
           child: Icon(
             negative ? LucideIcons.ban : Icons.check_rounded,
             size: size * 0.5,
-            color: marked ? tint.ink : tint.withValues(alpha: 0.85),
+            color: marked ? tint.ink : context.tokens.muted,
           ),
         ),
       ),
@@ -126,7 +130,8 @@ class _QuantTile extends StatelessWidget {
     if (!context.mounted) return;
     final allowed =
         await confirmUnscheduledDay(context, habit: habit, date: today);
-    if (!allowed) return;
+    if (!allowed || !context.mounted) return;
+    if (habit.isScale) return pickScaleLevel(context, habit, today);
     await controller.addProgress(habit.id, today, habit.incrementAmount);
   }
 
@@ -224,6 +229,7 @@ Widget _shell(
             child: CoverImage(
               path: habit.coverPath,
               clarity: habit.coverClarity,
+              spot: habit.coverSpot,
             ),
           ),
           Positioned.fill(
@@ -504,9 +510,9 @@ class GridMonthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = AppClock.today();
     final circle = context.watch<SettingsController>().isCircleCheck;
-    final month = DateFormat.yMMM(
-      Localizations.localeOf(context).toString(),
-    ).format(today);
+    final from = cardWeeksStart(today, context.watch<SettingsController>().weekStart);
+    final day = DateFormat.MMMd(Localizations.localeOf(context).toString());
+    final month = '${day.format(from)} – ${day.format(from.addDays(kCardWeeks * 7 - 1))}';
 
     return Semantics(
       button: true,
@@ -622,7 +628,9 @@ class _GridYearStripState extends State<_GridYearStrip> {
       }
     });
 
-    return SingleChildScrollView(
+    return Directionality(
+      textDirection: ui.TextDirection.ltr,
+      child: SingleChildScrollView(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
       child: withHeatmapPath(
@@ -649,8 +657,8 @@ class _GridYearStripState extends State<_GridYearStrip> {
             widget.onToggle(date);
           },
           child: SizedBox(
-            width: _weeks * pitch,
-            height: 14 + 7 * pitch,
+            width: _weeks * pitch - gap,
+            height: 14 + 7 * pitch - gap,
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -689,6 +697,7 @@ class _GridYearStripState extends State<_GridYearStrip> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -746,58 +755,51 @@ class _GridMonthCalendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = AppClock.today();
     final weekStart = context.watch<SettingsController>().weekStart;
-    final first = DateTime(today.year, today.month, 1).startOfWeek(weekStart);
-    final lastDay = DateTime(today.year, today.month + 1, 0);
-    final weeks =
-        ((lastDay.startOfWeek(weekStart).epochDay - first.epochDay) / 7).round() +
-        1;
+    final first = cardWeeksStart(today, weekStart);
+    const weeks = kCardWeeks;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 3,
       children: [
         for (var w = 0; w < weeks; w++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Row(
+            Row(
+              spacing: 3,
               children: List.generate(7, (d) {
                 final date = first.addDays(w * 7 + d);
-                final inMonth = date.month == today.month;
                 final future = date.isAfter(today);
+                final pending = date == today && !habit.isCompletedOn(date);
                 return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(1),
                     child: AspectRatio(
                       aspectRatio: 1,
                       child: Semantics(
-                        button: inMonth && !future,
-                        label: inMonth
-                            ? heatmapDayLabel(context, habit, date)
-                            : null,
+                        button: !future,
+                        label: heatmapDayLabel(context, habit, date),
                         child: GestureDetector(
-                          onTap: inMonth && !future
-                              ? () => onToggle(date)
-                              : null,
+                          onTap: !future ? () => onToggle(date) : null,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
-                              color: !inMonth
-                                  ? Colors.transparent
-                                  : future
+                              color: future
                                   ? context.colors.surfaceContainerHighest
                                         .withValues(alpha: 0.4)
                                   : heatmapCellColor(context, habit, date),
                               borderRadius: BorderRadius.circular(
                                 circle ? 999 : 3,
                               ),
+                              border: pending
+                                  ? Border.all(
+                                      color: habit.color.shownIn(context),
+                                      width: 1.6,
+                                    )
+                                  : null,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 );
               }),
             ),
-          ),
       ],
     );
   }
@@ -835,13 +837,18 @@ class _GridViewSwitcherState extends State<GridViewSwitcher> {
 
   double _centerOf(int index) => (index + 0.5) * _slot;
 
+  double _along(Offset local) =>
+      Directionality.of(context) == ui.TextDirection.rtl
+          ? _options.length * _slot + _inset - local.dx
+          : local.dx - _inset;
+
   void _press(Offset local) =>
-      setState(() => _finger = _centerOf(_under(local.dx - _inset)));
+      setState(() => _finger = _centerOf(_under(_along(local))));
 
   void _move(Offset local) {
     final finger = _finger;
     if (finger == null) return;
-    final x = (local.dx - _inset)
+    final x = _along(local)
         .clamp(_centerOf(0), _centerOf(_options.length - 1));
     setState(() => _finger = x);
   }
@@ -883,8 +890,8 @@ class _GridViewSwitcherState extends State<GridViewSwitcher> {
       ),
       child: Stack(
         children: [
-          AnimatedPositioned(
-            left: (finger ?? _centerOf(_selected)) - _slot / 2,
+          AnimatedPositionedDirectional(
+            start: (finger ?? _centerOf(_selected)) - _slot / 2,
             top: 0,
             bottom: 0,
             width: _slot,

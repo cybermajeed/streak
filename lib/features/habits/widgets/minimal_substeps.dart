@@ -4,6 +4,7 @@ import 'package:streak/app/theme/app_tokens.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/core/widgets/app_text_field.dart';
 import 'package:streak/features/habits/data/substep.dart';
+import 'package:streak/features/habits/widgets/flag_group.dart';
 import 'package:streak/features/habits/widgets/substep_draft.dart';
 import 'package:streak/features/habits/widgets/minimal_form_fields.dart';
 
@@ -33,6 +34,7 @@ class _CompactSubstepsEditorState extends State<CompactSubstepsEditor> {
     for (final step in _steps) {
       step.controller.dispose();
     }
+    _focus.dispose();
     super.dispose();
   }
 
@@ -42,15 +44,15 @@ class _CompactSubstepsEditorState extends State<CompactSubstepsEditor> {
             .toList(),
       );
 
+  String? _fresh;
+  final _focus = FocusNode();
+
   void _add() {
     setState(() {
-      _steps.add(
-        SubstepDraft(
-          DateTime.now().microsecondsSinceEpoch.toString(),
-          TextEditingController(),
-        ),
-      );
+      _fresh = DateTime.now().microsecondsSinceEpoch.toString();
+      _steps.add(SubstepDraft(_fresh!, TextEditingController()));
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
     _emit();
   }
 
@@ -72,7 +74,9 @@ class _CompactSubstepsEditorState extends State<CompactSubstepsEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CompactNote(text: context.l10n.checklist_hint, color: widget.color),
+        FlagGroup(children: [
+          CompactNote(text: context.l10n.checklist_hint, color: widget.color),
+        ]),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -100,6 +104,7 @@ class _CompactSubstepsEditorState extends State<CompactSubstepsEditor> {
                   child: AppTextField(
                     hint: context.l10n.step_hint,
                     controller: _steps[i].controller,
+                    focusNode: _steps[i].id == _fresh ? _focus : null,
                     onChanged: (_) => _emit(),
                   ),
                 ),

@@ -2,20 +2,25 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:streak/app/startup_failure.dart';
+import 'package:streak/app/theme/app_font.dart';
 import 'package:streak/app/streak_app.dart';
 import 'package:streak/core/database/local_store.dart';
 import 'package:streak/core/utils/app_dirs.dart';
 import 'package:streak/core/extensions/date_extensions.dart';
 import 'package:streak/core/routing/app_navigator.dart';
+import 'package:streak/features/desk_island/desk_island_host.dart';
 import 'package:streak/features/focus/pages/focus_page.dart';
 import 'package:streak/features/focus/state/focus_actions.dart';
 import 'package:streak/features/focus/state/focus_controller.dart';
 import 'package:streak/features/focus/widgets/focus_pill.dart';
+import 'package:streak/features/habits/data/habit.dart';
+import 'package:streak/features/habits/data/streak_milestones.dart';
 import 'package:streak/features/habits/pages/habit_details_page.dart';
 import 'package:streak/features/habits/pages/health_info_page.dart';
 import 'package:streak/features/habits/state/categories_controller.dart';
@@ -27,20 +32,36 @@ import 'package:streak/features/statistics/pages/statistics_page.dart';
 import 'package:streak/features/todos/pages/todos_page.dart';
 import 'package:streak/features/todos/state/todo_tags_controller.dart';
 import 'package:streak/features/todos/state/todos_controller.dart';
-import 'package:streak/services/widget_action_service.dart';
+import 'package:streak/core/widgets/flame_mark.dart';
+import 'package:streak/services/backup_service.dart';
+import 'package:streak/services/error_log.dart';
+import 'package:streak/services/focus_service.dart';
 import 'package:streak/services/folder_sync.dart';
 import 'package:streak/services/image_cleanup_service.dart';
 import 'package:streak/services/notification_service.dart';
-import 'package:streak/services/focus_service.dart';
 import 'package:streak/services/home_widget_service.dart';
 import 'package:streak/features/sleep/state/sleep_controller.dart';
+import 'package:streak/core/shortcuts/app_shortcuts.dart';
+import 'package:streak/services/widget_action_service.dart';
 import 'package:streak/services/portable_traces.dart';
 import 'package:streak/services/todos_widget_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(
+    () => Stream.value(
+      const LicenseEntryWithLineBreaks(
+        ['Fluent UI System Icons'],
+        fluentIconsLicense,
+      ),
+    ),
+  );
+  ErrorLog.install();
+  final log = ErrorLog.open();
   try {
     await _startup();
   } catch (e, s) {
+    await log;
+    ErrorLog.add(e, s);
     debugPrint('Streak could not start: $e');
     debugPrintStack(stackTrace: s);
     runApp(
@@ -88,18 +109,26 @@ Future<void> _startup() async {
 
   await initializeDateFormatting();
   await LocalStore.init();
+  await AppFont.use(
+    LocalStore.setting('systemFont', false),
+    LocalStore.setting('customFont', ''),
+  );
   AppClock.cutoffHour = LocalStore.setting('dayCutoff', 0);
+  Habit.secondChances = LocalStore.setting('secondChances', true);
+  Habit.weekStart = LocalStore.setting('weekStart', 1);
+  Habit.weighDifficulty = LocalStore.setting('difficultyOption', false);
   await WidgetActionService.drain(
     LocalStore.readHabits(),
     todos: LocalStore.readTodos(),
   );
-  await FolderSync.pull();
+  await FolderSync.pull(wait: const Duration(seconds: 5));
   unawaited(ImageCleanupService.run());
 
   NotificationService.onOpenHabit = _openHabit;
   NotificationService.onOpenTodos = _openTodos;
   NotificationService.onHabitsChanged = _reloadHabits;
   NotificationService.onTodosChanged = _reloadTodos;
+  NotificationService.onMilestonesOff = _muteMilestones;
   FocusService.onPending = drainFocusActions;
   FocusService.listen();
   try {
@@ -151,7 +180,8 @@ Future<void> _startup() async {
 }
 
 void _run() {
-  runApp(
+  AppShortcuts.install();
+  (DeskIslandHost.supported ? runWidget : runApp)(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => SettingsController()),
@@ -167,8 +197,9 @@ void _run() {
         ),
         ChangeNotifierProvider(create: (_) => FocusController()),
         ChangeNotifierProvider(
-          create: (_) {
+          create: (context) {
             final controller = HabitsController();
+            context.read<TodosController>().onDone = controller.creditTodo;
             HomeWidgetService.sync(controller.asMap);
             WidgetsBinding.instance.addPostFrameCallback(
               (_) => controller.rescheduleReminders(),
@@ -178,7 +209,9 @@ void _run() {
         ),
         ChangeNotifierProvider(create: (_) => SleepController()),
       ],
-      child: const StreakApp(),
+      child: DeskIslandHost.supported
+          ? const DeskIslandViews(app: StreakApp())
+          : const StreakApp(),
     ),
   );
 }
@@ -197,12 +230,17 @@ void _reloadTodos() {
   AppNavigator.key.currentContext?.read<TodosController>().reload();
 }
 
+void _muteMilestones() {
+  AppNavigator.key.currentContext?.read<SettingsController>().setStreakAlerts(false);
+}
+
 void _openTodos([String? todoId]) {
   AppNavigator.push(TodosPage(openId: todoId), fade: true);
 }
 
 void _openPage(String page) {
   if (page == 'todos') _openTodos();
+  if (page == 'todoNew') AppNavigator.push(const TodosPage(compose: true), fade: true);
   if (page == 'stats') AppNavigator.push(const StatisticsPage(), fade: true);
   if (page == 'focus') _openFocus();
   if (page == 'focusPage') _openFocusHome();
@@ -279,18 +317,26 @@ void _startFocus(String habitId) {
 @pragma('vm:entry-point')
 Future<void> widgetActionEntrypoint() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LocalStore.inBackground = true;
   const channel = MethodChannel('streak/widget_action');
   try {
     await initializeDateFormatting();
     await LocalStore.init();
     AppClock.cutoffHour = LocalStore.setting('dayCutoff', 0);
+    Habit.secondChances = LocalStore.setting('secondChances', true);
+    Habit.weekStart = LocalStore.setting('weekStart', 1);
+    Habit.weighDifficulty = LocalStore.setting('difficultyOption', false);
     await LocalStore.reloadHabits();
     final habits = LocalStore.readHabits();
     final todos = LocalStore.readTodos();
     await WidgetActionService.drain(habits, todos: todos);
+    for (final (habit, days) in StreakMilestones.check(habits.values)) {
+      await NotificationService().showMilestone(habit, days);
+    }
     await HomeWidgetService.sync(habits, renderIcons: false);
     await TodosWidgetService.sync(todos);
     await NotificationService().rescheduleTodos(todos);
+    await BackupService.runAutoIfDue();
   } catch (e) {
     debugPrint('Widget action entrypoint failed: $e');
   }
