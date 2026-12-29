@@ -37,6 +37,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const kGitHubUrl = 'https://github.com/cybermajeed/streak';
+const kReleasesUrl = 'https://github.com/cybermajeed/streak/releases';
 const kIssuesUrl = 'https://github.com/cybermajeed/streak/issues';
 const kCoffeeUrl = 'https://ko-fi.com/inlitx';
 const kSiteUrl = 'https://inlitx.github.io/streak';

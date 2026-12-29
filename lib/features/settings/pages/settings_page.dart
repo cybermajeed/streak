@@ -129,11 +129,22 @@ class ClassicSettingsPage extends StatelessWidget {
           Entrance(
             index: 3,
             child: Card(
-              child: NavRow(
-                icon: LucideIcons.info,
-                title: context.l10n.about_app,
-                subtitle: context.l10n.about_app_sub,
-                onTap: () => AppNavigator.push(const AboutPage()),
+              child: Column(
+                children: [
+                  NavRow(
+                    icon: LucideIcons.info,
+                    title: context.l10n.about_app,
+                    subtitle: context.l10n.about_app_sub,
+                    onTap: () => AppNavigator.push(const AboutPage()),
+                  ),
+                  settingsDivider(context),
+                  NavRow(
+                    icon: LucideIcons.download,
+                    title: 'Check for updates',
+                    subtitle: 'Download latest release from GitHub',
+                    onTap: () => SettingsActions.openUrl(context, kReleasesUrl),
+                  ),
+                ],
               ),
             ),
           ),

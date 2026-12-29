@@ -151,6 +151,12 @@ class ExpressSettingsPage extends StatelessWidget {
             subtitle: context.l10n.about_app_sub,
             onTap: () => AppNavigator.push(const AboutPage()),
           ),
+          ExpressTile(
+            icon: LucideIcons.download,
+            title: 'Check for updates',
+            subtitle: 'Download latest release from GitHub',
+            onTap: () => SettingsActions.openUrl(context, kReleasesUrl),
+          ),
         ],
       ),
       const SizedBox(height: 44),
