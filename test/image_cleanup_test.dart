@@ -33,9 +33,7 @@ void main() {
     final cover = await _image('covers', 'cover.jpg');
     final book = await _image('covers', 'book.jpg');
     final notePhoto = await _image('journey', 'note.jpg');
-
     final scene = await _image('focus', 'scene.jpg');
-    final framed = await _image('covers', 'framed.jpg');
 
     await LocalStore.writeHabit(
       testHabit(id: 'a', name: 'Read')
@@ -47,14 +45,11 @@ void main() {
     );
 
     await LocalStore.writeSetting('focusImages', [scene]);
-    await LocalStore.writeSetting('roomPlaced', [
-      {'uid': 'p1', 'id': 'photo_small', 'photo': framed},
-    ]);
 
     final freed = await CoverStorage.sweep(ImageCleanupService.inUse());
 
     expect(freed, 0);
-    for (final path in [cover, book, notePhoto, todoPhoto, scene]) {
+    for (final path in [cover, book, notePhoto, scene]) {
       expect(File(path).existsSync(), isTrue, reason: path);
     }
   });

@@ -42,6 +42,7 @@ Future<void> _drop(
   Map<String, int>? days,
   String device = '',
   Map<String, Object?>? settings,
+  List<Todo> todos = const [],
   List<Category> categories = const [],
 }) async {
   final payload = {

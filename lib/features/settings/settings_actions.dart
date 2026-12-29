@@ -91,7 +91,6 @@ class SettingsActions {
       if (replace) await context.read<SettingsController>().reloadFromStore();
       if (!context.mounted) return;
       if (replace) controller.recount();
-      context.read<RoomController>().reload();
       context.read<NotesController>().reload();
       context.read<FocusController>().reload();
       context.read<TodosController>().reload();
