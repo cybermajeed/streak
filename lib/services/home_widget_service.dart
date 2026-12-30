@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
@@ -37,15 +36,7 @@ class HomeWidgetService {
 
   static const _allHabitsIcon = 'activity';
 
-  static const appGroup = 'group.com.streak.app';
-
-  static bool _grouped = false;
-
-  static Future<void> prepare() async {
-    if (!Platform.isIOS || _grouped) return;
-    await HomeWidget.setAppGroupId(appGroup);
-    _grouped = true;
-  }
+  static Future<void> prepare() async {}
 
   static String? _lastLocale;
   static String? _locale;
@@ -306,7 +297,6 @@ class HomeWidgetService {
         'name': habit.name,
         'description': habit.description,
         'iconPath': icons[habit.icon] ?? '',
-        if (Platform.isIOS) 'iconData': _iconData(icons[habit.icon]),
         'iconTintable': HabitIcons.isIcon(habit.icon),
         'color': habit.color.toARGB32(),
         'cover': habit.coverPath,
@@ -396,7 +386,6 @@ class HomeWidgetService {
       'heatmap': _heatmapLevels(listed, today),
       'focus': _focusTotals(today, weekStart),
       'fallbackIconPath': icons[_allHabitsIcon] ?? '',
-      if (Platform.isIOS) 'fallbackIconData': _iconData(icons[_allHabitsIcon]),
       'summary': {
         'doneToday': finished.length,
         'ratio': weight == 0
@@ -411,15 +400,6 @@ class HomeWidgetService {
       },
       'timestamp': DateTime.now().millisecondsSinceEpoch,
     });
-  }
-
-  static String _iconData(String? path) {
-    if (path == null) return '';
-    try {
-      return base64Encode(File(path).readAsBytesSync());
-    } catch (_) {
-      return '';
-    }
   }
 
   static List<DateTime> _heatmapDays(DateTime midnight) {

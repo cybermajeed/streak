@@ -4,6 +4,7 @@
 *.pyc
 *.swp
 .DS_Store
+.how to run.txt
 .atom/
 .build/
 .buildlog/

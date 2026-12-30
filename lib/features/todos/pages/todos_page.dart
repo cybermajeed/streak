@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:streak/core/shortcuts/app_shortcuts.dart';
@@ -937,7 +936,7 @@ class _TodosPageState extends State<TodosPage>
     final pushed = ModalRoute.of(context)?.canPop ?? false;
 
     return PopScope(
-      canPop: !pushed || Platform.isIOS,
+      canPop: !pushed,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || !pushed || BackHandlers.handle()) return;
         AppNavigator.pop();

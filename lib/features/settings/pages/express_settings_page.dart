@@ -588,13 +588,6 @@ List<Widget> _preferenceTiles(BuildContext context) {
     SectionLabel(context.l10n.prefs_general),
     ExpressGroup(
       children: [
-        ExpressTile(
-          icon: LucideIcons.languages,
-          title: context.l10n.language,
-          subtitle: context.l10n.language_sub,
-          value: SettingsActions.languageLabel(context, settings.localeCode),
-          onTap: () => showLanguageSheet(context),
-        ),
         if (!isMobile)
           ExpressTile(
             icon: LucideIcons.keyboard,

@@ -60,7 +60,7 @@ class NotificationService {
       habit.kind == HabitKind.quantitative || habit.effectiveTarget > 1;
 
   static bool armedToday(String key) {
-    if (Platform.isLinux || isPortable) return false;
+    if (isPortable) return false;
     final today =
         '${AppClock.today().dayKey} ${DateTime.now().timeZoneOffset.inMinutes}';
     if (LocalStore.setting(key, '') == today) return true;
@@ -80,51 +80,6 @@ class NotificationService {
       : takesAmount(habit)
           ? _categoryAmount
           : _categoryHabit;
-
-  List<DarwinNotificationCategory> _categories(AppLocalizations strings) {
-    final done =
-        DarwinNotificationAction.plain(actionDone, strings.notif_action_done);
-    final snooze = DarwinNotificationAction.plain(
-      actionSnooze,
-      strings.notif_action_snooze,
-    );
-    final stop = DarwinNotificationAction.plain(
-      actionStopToday,
-      strings.notif_action_stop_today,
-    );
-    final add = DarwinNotificationAction.text(
-      actionAdd,
-      strings.notif_action_add,
-      buttonTitle: strings.notif_action_add,
-      placeholder: strings.notif_action_add_hint,
-    );
-    return [
-      DarwinNotificationCategory(_categoryHabit, actions: [done, snooze]),
-      DarwinNotificationCategory(_categoryAmount, actions: [done, add, snooze]),
-      DarwinNotificationCategory(_categoryNegative, actions: [snooze]),
-      DarwinNotificationCategory(
-        '$_categoryHabit$_hourlySuffix',
-        actions: [done, snooze, stop],
-      ),
-      DarwinNotificationCategory(
-        '$_categoryAmount$_hourlySuffix',
-        actions: [done, add, stop],
-      ),
-      DarwinNotificationCategory(
-        '$_categoryNegative$_hourlySuffix',
-        actions: [snooze, stop],
-      ),
-      DarwinNotificationCategory(
-        _categoryTodo,
-        actions: [
-          DarwinNotificationAction.plain(
-            actionTodoDone,
-            strings.notif_action_done,
-          ),
-        ],
-      ),
-    ];
-  }
 
   static void Function(String habitId)? onOpenHabit;
   static void Function([String? todoId])? onOpenTodos;
@@ -194,22 +149,10 @@ class NotificationService {
   }
 
   static tz.Location _localZone(String reported) {
-    final names = [if (Platform.isLinux) _linkedZone(), reported];
-    for (final name in names.whereType<String>()) {
-      try {
-        return tz.getLocation(name);
-      } catch (_) {}
-    }
-    return tz.UTC;
-  }
-
-  static String? _linkedZone() {
     try {
-      final target = Link('/etc/localtime').targetSync();
-      final at = target.indexOf('zoneinfo/');
-      return at < 0 ? null : target.substring(at + 'zoneinfo/'.length);
+      return tz.getLocation(reported);
     } catch (_) {
-      return null;
+      return tz.UTC;
     }
   }
 
@@ -221,12 +164,6 @@ class NotificationService {
     tz.setLocalLocation(_localZone(zone.identifier));
 
     const android = AndroidInitializationSettings('ic_stat_notify');
-    final darwin = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-      notificationCategories: _categories(await localizations()),
-    );
     final windows = WindowsInitializationSettings(
       appName: 'Streak',
       appUserModelId: windowsAppId,
@@ -239,25 +176,16 @@ class NotificationService {
         'icon.png',
       ].join(Platform.pathSeparator),
     );
-    final linux = LinuxInitializationSettings(
-      defaultActionName: 'Open',
-      defaultIcon: AssetsLinuxIcon('assets/icon.png'),
-      defaultSound: ThemeLinuxSound('message-new-instant'),
-    );
     await _plugin.initialize(
       InitializationSettings(
         android: android,
-        iOS: darwin,
-        macOS: darwin,
         windows: windows,
-        linux: linux,
       ),
       onDidReceiveNotificationResponse: _handleResponse,
       onDidReceiveBackgroundNotificationResponse: notificationActionEntrypoint,
     );
 
-    final launch =
-        Platform.isLinux ? null : await _plugin.getNotificationAppLaunchDetails();
+    final launch = await _plugin.getNotificationAppLaunchDetails();
     final opened = launch?.didNotificationLaunchApp ?? false
         ? launch!.notificationResponse
         : null;
@@ -323,19 +251,7 @@ class NotificationService {
   }
 
   Future<bool> requestNotifications() async {
-    if (Platform.isLinux || Platform.isWindows) return true;
-    if (Platform.isMacOS) {
-      try {
-        return await _plugin
-                .resolvePlatformSpecificImplementation<
-                    MacOSFlutterLocalNotificationsPlugin>()
-                ?.requestPermissions(alert: true, badge: true, sound: true) ??
-            false;
-      } catch (e) {
-        debugPrint('Notification permission request failed: $e');
-        return false;
-      }
-    }
+    if (Platform.isWindows) return true;
     try {
       if (await Permission.notification.isGranted) return true;
       return (await Permission.notification.request()).isGranted;
@@ -376,9 +292,9 @@ class NotificationService {
     await _cancelExcept(habit.id, live);
   }
 
-  static int get _intervalWindow => _darwin ? 8 : 24;
+  static int get _intervalWindow => 24;
 
-  static bool get _darwin => Platform.isIOS || Platform.isMacOS;
+  static bool get _darwin => false;
 
   Future<Set<int>> _schedule(Habit habit, Reminder reminder) async {
     final strings = await localizations();
@@ -1442,7 +1358,7 @@ class NotificationService {
     }
   }
 
-  bool get _queuesInApp => Platform.isLinux || isPortable;
+  bool get _queuesInApp => isPortable;
 
   Future<void> _cancel(int id) async {
     if (_keepsPayloads) return _cancelMany([id]);

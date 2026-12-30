@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 import 'package:streak/app/app_background.dart';
 import 'package:streak/core/routing/morph_route.dart';
@@ -111,16 +109,6 @@ class AppNavigator {
       pageBuilder: (_, __, ___) => AppBackground(child: page),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         if (MediaQuery.disableAnimationsOf(context)) return child;
-        final route = ModalRoute.of(context)! as PageRoute<T>;
-        if (Platform.isIOS && !fade && !fullscreenDialog) {
-          return const CupertinoPageTransitionsBuilder().buildTransitions(
-            route,
-            context,
-            animation,
-            secondaryAnimation,
-            child,
-          );
-        }
 
         if (fullscreenDialog) {
           return SlideTransition(

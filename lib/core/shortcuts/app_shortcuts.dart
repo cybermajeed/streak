@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:streak/core/routing/app_navigator.dart';
@@ -38,7 +36,7 @@ class AppShortcuts {
   static var _sheetOpen = false;
   static var quiet = false;
 
-  static String get primaryLabel => Platform.isMacOS ? '⌘' : 'Ctrl';
+  static String get primaryLabel => 'Ctrl';
 
   static void install() {
     if (_installed) return;
@@ -81,9 +79,8 @@ class AppShortcuts {
   static bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent || quiet) return false;
     final keys = HardwareKeyboard.instance;
-    final mac = Platform.isMacOS;
-    final primary = mac ? keys.isMetaPressed : keys.isControlPressed;
-    final stray = mac ? keys.isControlPressed : keys.isMetaPressed;
+    final primary = keys.isControlPressed;
+    final stray = keys.isMetaPressed;
     if (stray) return false;
     final key = event.logicalKey;
     final shift = keys.isShiftPressed;

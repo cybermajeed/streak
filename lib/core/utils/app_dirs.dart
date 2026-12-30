@@ -6,17 +6,15 @@ import 'package:streak/core/database/data_location.dart';
 
 const appDataFolder = 'Streak';
 
-bool get isMobile => Platform.isAndroid || Platform.isIOS;
+bool get isMobile => Platform.isAndroid;
 
 bool get hasAppIcons => isMobile;
 
-bool get hasHomeWidgets =>
-    defaultTargetPlatform == TargetPlatform.android ||
-    defaultTargetPlatform == TargetPlatform.iOS;
+bool get hasHomeWidgets => defaultTargetPlatform == TargetPlatform.android;
 
-bool get hasBiometricLock => !Platform.isLinux;
+bool get hasBiometricLock => true;
 
-bool get isFlatpak => Platform.environment.containsKey('FLATPAK_ID');
+bool get isFlatpak => false;
 
 Future<Directory>? _dataDir;
 
@@ -47,7 +45,6 @@ Future<Directory> _resolveDataDir() async {
   final support = await getApplicationSupportDirectory().timeout(wait);
   final chosen = await DataLocation.resolve(support);
   if (chosen != null) return chosen;
-  if (Platform.isLinux || Platform.isMacOS) return support;
 
   final fallback = File('${support.path}/.documents-unavailable');
   final used = File('${support.path}/.documents-used');

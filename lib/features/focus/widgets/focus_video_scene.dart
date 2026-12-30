@@ -10,7 +10,7 @@ const focusVideoScenes = <String>[
   'cat_fireplace',
 ];
 
-bool get hasVideoScenes => Platform.isWindows || Platform.isLinux;
+bool get hasVideoScenes => Platform.isWindows;
 
 const focusVideoExtensions = ['mp4', 'mov', 'webm', 'mkv'];
 

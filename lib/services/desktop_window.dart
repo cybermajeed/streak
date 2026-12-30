@@ -60,7 +60,7 @@ class DesktopWindow {
   }
 
   static Future<void> setFullscreen(bool on) async {
-    if (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS) return;
+    if (!Platform.isWindows) return;
     try {
       await _channel.invokeMethod<void>('fullscreen', on);
     } on PlatformException {

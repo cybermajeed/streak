@@ -387,17 +387,6 @@ class _ClassicPreferencesPage extends StatelessWidget {
             child: Card(
               child: Column(
                 children: [
-                  PickerRow(
-                    icon: LucideIcons.languages,
-                    title: context.l10n.language,
-                    subtitle: context.l10n.language_sub,
-                    value: SettingsActions.languageLabel(
-                      context,
-                      settings.localeCode,
-                    ),
-                    onTap: () => showLanguageSheet(context),
-                  ),
-                  settingsDivider(context),
                   if (!isMobile) ...[
                     NavRow(
                       icon: LucideIcons.keyboard,

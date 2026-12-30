@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -155,20 +154,10 @@ class _SharePageState extends State<SharePage> {
   }
 
   Future<bool> _store(Uint8List bytes) async {
-    if (!Platform.isLinux) {
-      if (!await Gal.hasAccess(toAlbum: true)) {
-        await Gal.requestAccess(toAlbum: true);
-      }
-      await Gal.putImageBytes(bytes, album: 'Streak');
-      return true;
+    if (!await Gal.hasAccess(toAlbum: true)) {
+      await Gal.requestAccess(toAlbum: true);
     }
-    final path = await FilePicker.platform.saveFile(
-      fileName: 'streak_${widget.habit.id}.png',
-      type: FileType.custom,
-      allowedExtensions: const ['png'],
-    );
-    if (path == null) return false;
-    await File(path).writeAsBytes(bytes);
+    await Gal.putImageBytes(bytes, album: 'Streak');
     return true;
   }
 
@@ -274,14 +263,13 @@ class _SharePageState extends State<SharePage> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (!Platform.isLinux)
                       _CircleAction(
                         style: style,
                         icon: LucideIcons.share2,
                         label: context.l10n.share,
                         onTap: _busy ? null : _share,
                       ),
-                      if (!Platform.isLinux) const SizedBox(width: 40),
+                      const SizedBox(width: 40),
                       _CircleAction(
                         style: style,
                         shapeIndex: 3,

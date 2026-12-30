@@ -23,11 +23,10 @@ const columnsWidth = 1000.0;
 const tabletSide = 600.0;
 
 bool isTablet(BuildContext context) =>
-    (Platform.isAndroid || Platform.isIOS) &&
+    Platform.isAndroid &&
     MediaQuery.sizeOf(context).shortestSide >= tabletSide;
 
-bool hasRoom(BuildContext context) =>
-    !(Platform.isAndroid || Platform.isIOS) || isTablet(context);
+bool hasRoom(BuildContext context) => !Platform.isAndroid || isTablet(context);
 
 bool _roomy(BuildContext context) => !Platform.isAndroid || isTablet(context);
 

@@ -442,13 +442,6 @@ class _PreferencesPage extends StatelessWidget {
         SectionLabel(context.l10n.prefs_general),
         SoftCard(
           children: [
-            SoftRow(
-              icon: LucideIcons.languages,
-              title: context.l10n.language,
-              subtitle: context.l10n.language_sub,
-              value: SettingsActions.languageLabel(context, settings.localeCode),
-              onTap: () => showLanguageSheet(context),
-            ),
             if (!isMobile)
               SoftRow(
                 icon: LucideIcons.keyboard,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:streak/core/i18n/l10n.dart';
 import 'package:streak/features/focus/widgets/focus_video_scene.dart';
-import 'package:streak/features/focus/widgets/linux_video_scene.dart';
 
 const focusSceneAssets = <String>[
   'assets/backgrounds/night_city.jpg',
@@ -56,9 +55,8 @@ class FocusBackground extends StatelessWidget {
     );
   }
 
-  Widget _video(File file, Widget poster) => Platform.isLinux
-      ? LinuxVideoScene(file: file, poster: poster)
-      : FocusVideoScene(file: file, poster: poster);
+  Widget _video(File file, Widget poster) =>
+      FocusVideoScene(file: file, poster: poster);
 
   @override
   Widget build(BuildContext context) {

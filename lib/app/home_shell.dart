@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,7 +39,6 @@ import 'package:streak/features/todos/state/todos_controller.dart';
 import 'package:streak/services/auto_sync.dart';
 import 'package:streak/services/health_steps.dart';
 import 'package:streak/services/home_widget_service.dart';
-import 'package:streak/services/widget_action_service.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -313,7 +311,6 @@ class _HomeShellState extends State<HomeShell>
         if (!_replayDue) TodayIntro.replay();
       }
       final habits = context.read<HabitsController>();
-      if (Platform.isIOS) _applyWidgetActions(habits);
       habits.refresh().then((_) {
         _announceChances();
         HomeWidgetService.sync(habits.asMap);
@@ -326,18 +323,6 @@ class _HomeShellState extends State<HomeShell>
       AutoSync.resume();
       _waitForNextDay();
     }
-  }
-
-  Future<void> _applyWidgetActions(HabitsController habits) async {
-    final todos = context.read<TodosController>();
-    final changed = await WidgetActionService.drain(
-      LocalStore.readHabits(),
-      todos: LocalStore.readTodos(),
-    );
-    if (!changed) return;
-    await habits.reload();
-    todos.reload();
-    await HomeWidgetService.sync(habits.asMap);
   }
 
   @override

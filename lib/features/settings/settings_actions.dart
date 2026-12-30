@@ -276,7 +276,6 @@ class SettingsActions {
                     onTap: () => settings.setAutoBackup(i),
                   ),
                 const Divider(height: 20),
-                if (!Platform.isIOS)
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
