@@ -394,11 +394,12 @@ them as they come.
 
 Prefer the raw APK? You can download the latest builds right from the repository:
 
-| APK                                                                                   | Size  | For                                     |
+| Binary                                                                                | Size  | For                                     |
 | ------------------------------------------------------------------------------------- | ----- | --------------------------------------- |
-| [**`Streak-arm64-v8a.apk`**](build/app/outputs/apk/release/Streak-arm64-v8a.apk)     | 42 MB | Modern 64-bit phones, **pick this one** |
-| [**`Streak-armeabi-v7a.apk`**](build/app/outputs/apk/release/Streak-armeabi-v7a.apk) | 40 MB | Older 32-bit devices                    |
-| [**`Streak-x86_64.apk`**](build/app/outputs/apk/release/Streak-x86_64.apk)           | 43 MB | Emulators and x86 tablets               |
+| [**`Streak-arm64-v8a.apk`**](release/android/Streak-arm64-v8a.apk)                    | 39 MB | Modern 64-bit phones, **pick this one** |
+| [**`Streak-armeabi-v7a.apk`**](release/android/Streak-armeabi-v7a.apk)                | 37 MB | Older 32-bit devices                    |
+| [**`Streak-x86_64.apk`**](release/android/Streak-x86_64.apk)                          | 41 MB | Emulators and x86 tablets               |
+| [**`Streak.exe`**](release/windows/Streak.exe)                                        | 149 KB | Windows x64 launcher                   |
 
 Runs on **Android 9 (Pie) and newer**.
 
