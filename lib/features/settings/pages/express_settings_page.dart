@@ -154,8 +154,8 @@ class ExpressSettingsPage extends StatelessWidget {
           ExpressTile(
             icon: LucideIcons.download,
             title: 'Check for updates',
-            subtitle: 'Download latest release from GitHub',
-            onTap: () => SettingsActions.openUrl(context, kReleasesUrl),
+            subtitle: 'Download and install the latest release',
+            onTap: () => SettingsActions.checkForUpdates(context),
           ),
         ],
       ),

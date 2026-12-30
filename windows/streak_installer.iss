@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8E9B7C54-3F1D-4A2E-9D42-6F1C8B2A9E01}
 AppName=Streak
-AppVersion=3.2.1
+AppVersion=3.2.2
 AppPublisher=cybermajeed
 AppPublisherURL=https://github.com/cybermajeed/streak
 DefaultDirName={localappdata}\Programs\Streak

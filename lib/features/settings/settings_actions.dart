@@ -28,6 +28,7 @@ import 'package:streak/features/todos/state/todos_controller.dart';
 import 'package:streak/services/notification_service.dart';
 import 'package:streak/features/settings/state/settings_controller.dart';
 import 'package:streak/features/settings/widgets/minimal_settings_widgets.dart';
+import 'package:streak/services/app_updater.dart';
 import 'package:streak/services/backup_service.dart';
 import 'package:streak/services/auto_sync.dart';
 import 'package:streak/services/folder_sync.dart';
@@ -37,13 +38,15 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const kGitHubUrl = 'https://github.com/cybermajeed/streak';
-const kReleasesUrl = 'https://github.com/cybermajeed/streak/releases';
 const kIssuesUrl = 'https://github.com/cybermajeed/streak/issues';
 const kCoffeeUrl = 'https://ko-fi.com/inlitx';
 const kSiteUrl = 'https://inlitx.github.io/streak';
 
 class SettingsActions {
   const SettingsActions._();
+
+  static Future<void> checkForUpdates(BuildContext context) =>
+      AppUpdater.promptAndUpdate(context);
 
   static Future<void> openUrl(BuildContext context, String url) async {
     try {

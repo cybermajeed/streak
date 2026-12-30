@@ -5,11 +5,14 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
 
@@ -69,6 +72,15 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(true)
                     }
                     "widgetPreview" -> result.success(widgetPreview(call.argument<String>("kind")))
+                    "deviceAbi" -> result.success(Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a")
+                    "installApk" -> {
+                        val path = call.argument<String>("path")
+                        if (path.isNullOrEmpty()) {
+                            result.success(false)
+                        } else {
+                            result.success(installApk(path))
+                        }
+                    }
                     "systemAccent" -> result.success(
                         if (android.os.Build.VERSION.SDK_INT >= 31)
                             resources.getColor(android.R.color.system_accent1_500, theme)
@@ -94,6 +106,20 @@ class MainActivity : FlutterFragmentActivity() {
         if (night == wasNight) return
         wasNight = night
         WidgetRefreshReceiver.refreshAll(applicationContext)
+    }
+
+    private fun installApk(path: String): Boolean = try {
+        val file = File(path)
+        val uri = FileProvider.getUriForFile(this, "$packageName.update_provider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun setSecure(secure: Boolean) = runOnUiThread {
